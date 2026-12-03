@@ -59,3 +59,18 @@ export const CAMPAIGN_TIERS = [
 ]
 
 export const CHART_SIZE = 40
+
+export const TOUR_TICKET_PRICES = [20, 45, 90] as const
+export const TOUR_WEEKLY_FIXED = 1200
+export const TOUR_TRAVEL_COST = 400
+export const TOUR_MAX_STOPS = 5
+
+export const MERCH_TIERS = [
+  { name: 'Футболки', unitCost: 6, price: 25 },
+  { name: 'Постеры', unitCost: 2, price: 12 },
+  { name: 'Спецтираж винила', unitCost: 9, price: 40 },
+]
+
+export const MERCH_RUNS = [250, 500, 1000, 2500] as const
+
+export const FESTIVAL_COST = 25000

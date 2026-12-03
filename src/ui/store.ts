@@ -1,13 +1,18 @@
 import { create } from 'zustand'
 import {
   advanceWeek,
+  cancelTour,
   createInitialState,
   normalizeState,
+  orderMerch,
   reissueRelease,
   releaseProject,
+  runFestival,
   setArtistMode,
+  setMerchPrice,
   startCampaign,
   startProject,
+  startTour,
   workWeek,
 } from '../game/engine'
 import type { Distribution, FormatId, GameState, RegionId, ReleaseType } from '../game/types'
@@ -15,7 +20,7 @@ import type { Distribution, FormatId, GameState, RegionId, ReleaseType } from '.
 const SAVE_KEY = 'hitvale-save-v2'
 const LEGACY_KEYS = ['hitvale-save-v1', 'label-rush-save-v1']
 
-export type TabId = 'office' | 'artist' | 'project' | 'releases' | 'report'
+export type TabId = 'office' | 'artist' | 'project' | 'releases' | 'tour' | 'report'
 
 interface Actions {
   advance: () => void
@@ -25,6 +30,11 @@ interface Actions {
   release: (type: ReleaseType, format: FormatId, price: number, distribution: Distribution) => void
   campaign: (region: RegionId, tierIndex: number) => void
   reissue: (releaseId: string) => void
+  tour: (stops: RegionId[], ticketPrice: number) => void
+  cancelTour: () => void
+  merch: (tierIndex: number, quantity: number) => void
+  setMerchPrice: (id: string, price: number) => void
+  festival: () => void
   resetTo: (seed: number, year: number) => void
   importState: (raw: string) => boolean
   exportState: () => string
@@ -127,6 +137,36 @@ export const useGame = create<Store>((set, get) => ({
 
     reissue: (releaseId) => {
       const next = reissueRelease(get().game, releaseId)
+      persist(next)
+      set({ game: next })
+    },
+
+    tour: (stops, ticketPrice) => {
+      const next = startTour(get().game, stops, ticketPrice)
+      persist(next)
+      set({ game: next })
+    },
+
+    cancelTour: () => {
+      const next = cancelTour(get().game)
+      persist(next)
+      set({ game: next })
+    },
+
+    merch: (tierIndex, quantity) => {
+      const next = orderMerch(get().game, tierIndex, quantity)
+      persist(next)
+      set({ game: next })
+    },
+
+    setMerchPrice: (id, price) => {
+      const next = setMerchPrice(get().game, id, price)
+      persist(next)
+      set({ game: next })
+    },
+
+    festival: () => {
+      const next = runFestival(get().game)
       persist(next)
       set({ game: next })
     },

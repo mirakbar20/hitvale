@@ -49,6 +49,25 @@ export interface Campaign {
   boost: number
 }
 
+export interface Tour {
+  id: string
+  stops: RegionId[]
+  stopIndex: number
+  ticketPrice: number
+  attendance: number
+  gross: number
+  done: boolean
+}
+
+export interface MerchLine {
+  id: string
+  name: string
+  unitCost: number
+  price: number
+  stock: number
+  sold: number
+}
+
 export interface Release {
   id: string
   title: string
@@ -93,6 +112,9 @@ export interface GameState {
   project: Project | null
   releases: Release[]
   campaigns: Campaign[]
+  tour: Tour | null
+  merch: MerchLine[]
+  lastFestivalYear: number | null
   recognition: Record<RegionId, number>
   log: LogEntry[]
   gameOver: boolean

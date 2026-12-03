@@ -3,6 +3,8 @@ import {
   CAMPAIGN_TIERS,
   CERT_THRESHOLDS,
   CHART_SIZE,
+  FESTIVAL_COST,
+  MERCH_TIERS,
   PUBLISHER_ADVANCE,
   PUBLISHER_CUT,
   PUBLISHER_REACH,
@@ -12,6 +14,10 @@ import {
   START_CASH,
   STUDIO_TIERS,
   PRODUCER_TIERS,
+  TOUR_MAX_STOPS,
+  TOUR_TICKET_PRICES,
+  TOUR_TRAVEL_COST,
+  TOUR_WEEKLY_FIXED,
   WEEKLY_SALARY,
 } from './data'
 import { eraForYear, formatAvailable, type Era } from './eras'
@@ -24,11 +30,13 @@ import type {
   FormatId,
   GameState,
   GenreId,
+  MerchLine,
   Project,
   RegionId,
   Release,
   ReleaseType,
   Song,
+  Tour,
 } from './types'
 
 const ARTIST_NAMES = [
@@ -144,6 +152,9 @@ export function createInitialState(seed = 12345, startYear = 1950): GameState {
     lastChart: null,
     history: [],
     campaigns: [],
+    tour: null,
+    merch: [],
+    lastFestivalYear: null,
     nextId: 1,
   }
 }
@@ -151,6 +162,9 @@ export function createInitialState(seed = 12345, startYear = 1950): GameState {
 export function normalizeState(state: GameState): GameState {
   if (!Array.isArray(state.history)) state.history = []
   if (!Array.isArray(state.campaigns)) state.campaigns = []
+  if (state.tour === undefined) state.tour = null
+  if (!Array.isArray(state.merch)) state.merch = []
+  if (state.lastFestivalYear === undefined) state.lastFestivalYear = null
   for (const rel of state.releases ?? []) {
     if (!rel.distribution) rel.distribution = 'own'
     if (typeof rel.reissues !== 'number') rel.reissues = 0
@@ -395,6 +409,13 @@ export function marketWeek(state: GameState): GameState {
   for (const c of next.campaigns) c.weeksLeft -= 1
   next.campaigns = next.campaigns.filter((c) => c.weeksLeft > 0)
 
+  if (next.tour && !next.tour.done) {
+    const tourResult = tourWeek(next)
+    sales += tourResult.gross
+    costs += tourResult.costs
+  }
+  sales += merchWeek(next)
+
   for (const region of REGIONS) {
     next.recognition[region.id] = Math.max(
       0,
@@ -531,6 +552,154 @@ export function endCampaign(state: GameState, campaignId: string): GameState {
   return next
 }
 
+export function startTour(state: GameState, stops: RegionId[], ticketPrice: number): GameState {
+  if (state.tour) return state
+  const uniqueStops = Array.from(new Set(stops))
+  if (uniqueStops.length === 0 || uniqueStops.length > TOUR_MAX_STOPS) return state
+  if (!TOUR_TICKET_PRICES.includes(ticketPrice as (typeof TOUR_TICKET_PRICES)[number])) return state
+  const bookingFee = uniqueStops.length * TOUR_TRAVEL_COST
+  if (state.cash < bookingFee) return state
+
+  const next: GameState = structuredClone(state)
+  const tour: Tour = {
+    id: takeId(next, 'tour'),
+    stops: uniqueStops,
+    stopIndex: 0,
+    ticketPrice,
+    attendance: 0,
+    gross: 0,
+    done: false,
+  }
+  next.tour = tour
+  next.cash -= bookingFee
+  next.lastCosts += bookingFee
+  pushLog(next, `Тур забронирован: ${uniqueStops.length} городов, сборы $${bookingFee}.`, 'money')
+  return next
+}
+
+function tourWeek(state: GameState): { gross: number; costs: number } {
+  const tour = state.tour
+  if (!tour || tour.done) return { gross: 0, costs: 0 }
+  const artist = state.artist
+  const region = tour.stops[tour.stopIndex]
+  const rec = state.recognition[region] / 100
+  const charismaFactor = 0.6 + artist.stats.charisma / 200
+  const energyFactor = 0.5 + artist.stats.energy / 200
+  const capacityBase = 2500
+  const attendance = Math.round(
+    capacityBase *
+      Math.pow(rec, 0.8) *
+      charismaFactor *
+      energyFactor *
+      (1 + (artist.fame / 100) * 0.5),
+  )
+  const gross = attendance * tour.ticketPrice
+  const costs = TOUR_WEEKLY_FIXED
+
+  tour.attendance += attendance
+  tour.gross += gross
+  tour.stopIndex += 1
+
+  const regionName = REGIONS.find((r) => r.id === region)?.name ?? region
+  pushLog(state, `Концерт в регионе ${regionName}: ${attendance} билетов, +$${gross}.`, 'money')
+
+  if (attendance > 500) {
+    state.recognition[region] = Math.min(100, state.recognition[region] + 1.5)
+  }
+
+  artist.stats.energy = Math.max(0, artist.stats.energy - 18)
+  artist.stats.stress = Math.min(100, artist.stats.stress + 7)
+  artist.fame = Math.min(100, artist.fame + attendance / 5000)
+
+  if (tour.stopIndex >= tour.stops.length) {
+    tour.done = true
+    pushLog(
+      state,
+      `Тур завершён: ${tour.attendance} зрителей, $${Math.round(tour.gross)} сборов.`,
+      'event',
+    )
+  }
+  return { gross, costs }
+}
+
+export function orderMerch(state: GameState, tierIndex: number, quantity: number): GameState {
+  const tier = MERCH_TIERS[tierIndex]
+  if (!tier) return state
+  if (quantity <= 0) return state
+  const cost = tier.unitCost * quantity
+  if (state.cash < cost) return state
+  const next: GameState = structuredClone(state)
+  const existing = next.merch.find((m) => m.name === tier.name)
+  if (existing) {
+    existing.stock += quantity
+  } else {
+    const line: MerchLine = {
+      id: takeId(next, 'merch'),
+      name: tier.name,
+      unitCost: tier.unitCost,
+      price: tier.price,
+      stock: quantity,
+      sold: 0,
+    }
+    next.merch.push(line)
+  }
+  next.cash -= cost
+  next.lastCosts += cost
+  pushLog(next, `Заказан мерч «${tier.name}» x${quantity}: −$${cost}.`, 'money')
+  return next
+}
+
+export function setMerchPrice(state: GameState, lineId: string, price: number): GameState {
+  const next: GameState = structuredClone(state)
+  const line = next.merch.find((m) => m.id === lineId)
+  if (!line) return state
+  line.price = Math.max(1, Math.round(price))
+  return next
+}
+
+function merchWeek(state: GameState): number {
+  const demandBase = state.recognition[state.artist.homeRegion] / 100
+  let revenue = 0
+  for (const line of state.merch) {
+    if (line.stock <= 0) continue
+    const basePrice = MERCH_TIERS.find((t) => t.name === line.name)?.price ?? line.price
+    const priceFactor = Math.max(0.2, 1.4 - Math.abs(line.price - basePrice) / 20)
+    const concertBoost = state.tour && !state.tour.done ? 2 : 1
+    const sold = Math.min(
+      line.stock,
+      Math.round((12 + 60 * demandBase) * priceFactor * concertBoost),
+    )
+    if (sold <= 0) continue
+    line.stock -= sold
+    line.sold += sold
+    revenue += sold * line.price
+  }
+  return revenue
+}
+
+export function runFestival(state: GameState): GameState {
+  if (state.tour && !state.tour.done) return state
+  if (state.lastFestivalYear === currentYear(state)) return state
+  if (state.cash < FESTIVAL_COST) return state
+  const next: GameState = structuredClone(state)
+  next.cash -= FESTIVAL_COST
+  next.lastCosts += FESTIVAL_COST
+  next.lastFestivalYear = currentYear(next)
+
+  for (const region of REGIONS) {
+    next.recognition[region.id] = Math.min(100, next.recognition[region.id] + 4)
+  }
+  next.artist.stats.energy = Math.max(0, next.artist.stats.energy - 25)
+  next.artist.stats.stress = Math.min(100, next.artist.stats.stress + 10)
+  next.artist.fame = Math.min(100, next.artist.fame + 6)
+  pushLog(
+    next,
+    `Собственный фестиваль: узнаваемость +4% во всех регионах, −$${FESTIVAL_COST}.`,
+    'event',
+  )
+  return next
+}
+
 export function restart(seed = Date.now() % 100000, startYear = 1950): GameState {
   return createInitialState(seed, startYear)
 }
@@ -542,4 +711,17 @@ export function availableFormats(state: GameState): FormatId[] {
 
 export function eraGenreDemand(state: GameState): number {
   return currentEra(state).genreDemand[state.artist.genre]
+}
+
+export function cancelTour(state: GameState): GameState {
+  if (!state.tour) return state
+  const wasDone = state.tour.done
+  const next: GameState = structuredClone(state)
+  next.tour = null
+  pushLog(
+    next,
+    wasDone ? 'Итоги тура закрыты.' : 'Тур отменён. Остаток гонораров не возвращается.',
+    'event',
+  )
+  return next
 }

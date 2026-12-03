@@ -5,6 +5,7 @@ import { money } from './format'
 import { Office } from './screens/Office'
 import { Studio } from './screens/Studio'
 import { Releases } from './screens/Releases'
+import { Tour } from './screens/Tour'
 import { Artist } from './screens/Artist'
 import { Report } from './screens/Report'
 import { Onboarding } from './components/Onboarding'
@@ -14,6 +15,7 @@ const TABS: Array<{ id: TabId; label: string; icon: string }> = [
   { id: 'office', label: 'Офис', icon: '◉' },
   { id: 'project', label: 'Студия', icon: '✦' },
   { id: 'releases', label: 'Релизы', icon: '▤' },
+  { id: 'tour', label: 'Тур', icon: '✈' },
   { id: 'artist', label: 'Артист', icon: '♫' },
   { id: 'report', label: 'Отчёт', icon: '≣' },
 ]
@@ -104,6 +106,7 @@ export default function GameApp() {
         {tab === 'office' && <Office />}
         {tab === 'project' && <Studio />}
         {tab === 'releases' && <Releases />}
+        {tab === 'tour' && <Tour />}
         {tab === 'artist' && <Artist />}
         {tab === 'report' && <Report />}
       </main>

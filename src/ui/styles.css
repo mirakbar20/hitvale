@@ -419,6 +419,13 @@ button.active {
   color: var(--accent);
 }
 
+button.tiny-btn {
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+  border-radius: 6px;
+}
+
 input,
 select {
   background: var(--bg-soft);
