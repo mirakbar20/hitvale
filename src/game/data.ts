@@ -1,0 +1,61 @@
+import type { FormatId, GenreId, RegionId } from './types'
+
+export const REGIONS: Array<{ id: RegionId; name: string; market: number }> = [
+  { id: 'ru', name: 'Россия и СНГ', market: 2250 },
+  { id: 'eu', name: 'Европа', market: 5500 },
+  { id: 'us', name: 'Северная Америка', market: 7500 },
+  { id: 'asia', name: 'Азия', market: 4500 },
+  { id: 'latam', name: 'Латинская Америка', market: 2000 },
+]
+
+export const GENRES: Array<{ id: GenreId; name: string }> = [
+  { id: 'rock', name: 'Рок' },
+  { id: 'pop', name: 'Поп' },
+  { id: 'electronic', name: 'Электроника' },
+  { id: 'hiphop', name: 'Хип-хоп' },
+  { id: 'folk', name: 'Фолк' },
+]
+
+export const FORMATS: Array<{ id: FormatId; name: string }> = [
+  { id: 'vinyl', name: 'Винил' },
+  { id: 'cassette', name: 'Кассета' },
+  { id: 'cd', name: 'CD' },
+  { id: 'digital', name: 'Цифра' },
+]
+
+export const STUDIO_TIERS = [
+  { name: 'Гараж', mult: 0.8, weeklyCost: 120 },
+  { name: 'Средняя студия', mult: 1.0, weeklyCost: 400 },
+  { name: 'Топ-студия', mult: 1.25, weeklyCost: 1200 },
+]
+
+export const PRODUCER_TIERS = [
+  { name: 'Новичок', mult: 0.9, cost: 300 },
+  { name: 'Опытный', mult: 1.05, cost: 1000 },
+  { name: 'Звезда', mult: 1.25, cost: 3500 },
+]
+
+export const WEEKLY_SALARY = 350
+export const START_CASH = 20000
+export const BANKRUPTCY_LIMIT = -50000
+
+export const CERT_THRESHOLDS: Array<{ type: 'gold' | 'platinum' | 'diamond'; units: number }> = [
+  { type: 'gold', units: 5000 },
+  { type: 'platinum', units: 25000 },
+  { type: 'diamond', units: 100000 },
+]
+
+export const PUBLISHER_CUT = 0.3
+export const PUBLISHER_REACH = 1.35
+export const PUBLISHER_ADVANCE = 2500
+
+export const REISSUE_COOLDOWN_WEEKS = 26
+export const REISSUE_BASE_COST = 2500
+
+export const CAMPAIGN_TIERS = [
+  { name: 'Местная', budget: 2000, weeks: 4, boost: 0.8 },
+  { name: 'Региональная', budget: 6000, weeks: 6, boost: 1.6 },
+  { name: 'Глобальная', budget: 15000, weeks: 8, boost: 3 },
+]
+
+export const CHART_SIZE = 40

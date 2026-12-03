@@ -1,0 +1,162 @@
+import { create } from 'zustand'
+import {
+  advanceWeek,
+  createInitialState,
+  normalizeState,
+  reissueRelease,
+  releaseProject,
+  setArtistMode,
+  startCampaign,
+  startProject,
+  workWeek,
+} from '../game/engine'
+import type { Distribution, FormatId, GameState, RegionId, ReleaseType } from '../game/types'
+
+const SAVE_KEY = 'hitvale-save-v2'
+const LEGACY_KEYS = ['hitvale-save-v1', 'label-rush-save-v1']
+
+export type TabId = 'office' | 'artist' | 'project' | 'releases' | 'report'
+
+interface Actions {
+  advance: () => void
+  setMode: (mode: 'work' | 'focus' | 'chill') => void
+  start: (title: string, songs: number, studio: number, producer: number) => void
+  write: () => void
+  release: (type: ReleaseType, format: FormatId, price: number, distribution: Distribution) => void
+  campaign: (region: RegionId, tierIndex: number) => void
+  reissue: (releaseId: string) => void
+  resetTo: (seed: number, year: number) => void
+  importState: (raw: string) => boolean
+  exportState: () => string
+}
+
+interface Store {
+  game: GameState
+  tab: TabId
+  onboardingStep: number
+  setTab: (tab: TabId) => void
+  nextOnboarding: () => void
+  dismissOnboarding: () => void
+  actions: Actions
+}
+
+function loadInitial(): GameState {
+  try {
+    const raw =
+      localStorage.getItem(SAVE_KEY) ?? LEGACY_KEYS.map((k) => localStorage.getItem(k)).find(Boolean)
+    if (raw) {
+      const parsed = JSON.parse(raw) as GameState
+      if (parsed && typeof parsed.week === 'number' && parsed.artist) {
+        return normalizeState(parsed)
+      }
+    }
+  } catch {
+    /* ignore corrupt save */
+  }
+  return createInitialState(12345, 1950)
+}
+
+function persist(game: GameState): void {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(game))
+  } catch {
+    /* storage full or disabled */
+  }
+}
+
+export const useGame = create<Store>((set, get) => ({
+  game: loadInitial(),
+  tab: 'office',
+  onboardingStep: (() => {
+    try {
+      return localStorage.getItem('hitvale-onboarded') ? 99 : 0
+    } catch {
+      return 99
+    }
+  })(),
+
+  setTab: (tab) => set({ tab }),
+
+  nextOnboarding: () => set((s) => ({ onboardingStep: s.onboardingStep + 1 })),
+
+  dismissOnboarding: () => {
+    try {
+      localStorage.setItem('hitvale-onboarded', '1')
+    } catch {
+      /* ignore */
+    }
+    set({ onboardingStep: 99 })
+  },
+
+  actions: {
+    advance: () => {
+      const next = advanceWeek(get().game)
+      persist(next)
+      set({ game: next })
+    },
+
+    setMode: (mode) => {
+      const next = setArtistMode(get().game, mode)
+      persist(next)
+      set({ game: next })
+    },
+
+    start: (title, songs, studio, producer) => {
+      const next = startProject(get().game, title, songs, studio, producer)
+      persist(next)
+      set({ game: next, tab: 'project' })
+    },
+
+    write: () => {
+      const next = workWeek(get().game)
+      persist(next)
+      set({ game: next })
+    },
+
+    release: (type, format, price, distribution) => {
+      const next = releaseProject(get().game, type, format, price, distribution)
+      persist(next)
+      set({ game: next, tab: 'releases' })
+    },
+
+    campaign: (region, tierIndex) => {
+      const next = startCampaign(get().game, region, tierIndex)
+      persist(next)
+      set({ game: next })
+    },
+
+    reissue: (releaseId) => {
+      const next = reissueRelease(get().game, releaseId)
+      persist(next)
+      set({ game: next })
+    },
+
+    resetTo: (seed, year) => {
+      const next = createInitialState(seed, year)
+      persist(next)
+      set({ game: next, tab: 'office' })
+    },
+
+    importState: (raw) => {
+      try {
+        const parsed = JSON.parse(raw) as GameState
+        if (!parsed || typeof parsed.week !== 'number' || !parsed.artist) return false
+        persist(normalizeState(parsed))
+        set({ game: normalizeState(parsed), tab: 'office' })
+        return true
+      } catch {
+        return false
+      }
+    },
+
+    exportState: () => JSON.stringify(get().game, null, 2),
+  },
+}))
+
+export function useGameActions(): Actions {
+  return useGame((s) => s.actions)
+}
+
+export function useGameState(): GameState {
+  return useGame((s) => s.game)
+}

@@ -1,0 +1,105 @@
+export type RegionId = 'ru' | 'eu' | 'us' | 'asia' | 'latam'
+export type GenreId = 'rock' | 'pop' | 'electronic' | 'hiphop' | 'folk'
+export type FormatId = 'vinyl' | 'cassette' | 'cd' | 'digital'
+export type ArtistMode = 'work' | 'focus' | 'chill'
+export type Certification = 'gold' | 'platinum' | 'diamond'
+
+export interface ArtistStats {
+  songwriting: number
+  charisma: number
+  uniqueSound: number
+  collaborative: number
+  energy: number
+  stress: number
+}
+
+export interface Artist {
+  id: string
+  name: string
+  genre: GenreId
+  homeRegion: RegionId
+  stats: ArtistStats
+  fame: number
+  mode: ArtistMode
+}
+
+export interface Song {
+  id: string
+  title: string
+  quality: number
+}
+
+export interface Project {
+  id: string
+  title: string
+  targetSongs: number
+  songs: Song[]
+  studioTier: number
+  producerTier: number
+  done: boolean
+}
+
+export type ReleaseType = 'single' | 'album'
+export type Distribution = 'own' | 'publisher'
+
+export interface Campaign {
+  id: string
+  region: RegionId
+  weeksLeft: number
+  boost: number
+}
+
+export interface Release {
+  id: string
+  title: string
+  type: ReleaseType
+  quality: number
+  format: FormatId
+  price: number
+  hype: number
+  weeksOnMarket: number
+  totalSold: number
+  lastWeekSold: number
+  unitsByRegion: Record<RegionId, number>
+  chartPeak: number
+  lastChart: number
+  certification: Certification | null
+  distribution: Distribution
+  reissues: number
+}
+
+export interface LogEntry {
+  week: number
+  text: string
+  kind: 'info' | 'money' | 'event'
+}
+
+export interface WeekPoint {
+  week: number
+  cash: number
+  sales: number
+  costs: number
+  units: number
+  recognition: number
+}
+
+export interface GameState {
+  seed: number
+  rngState: number
+  week: number
+  startYear: number
+  cash: number
+  artist: Artist
+  project: Project | null
+  releases: Release[]
+  campaigns: Campaign[]
+  recognition: Record<RegionId, number>
+  log: LogEntry[]
+  gameOver: boolean
+  lastSales: number
+  lastCosts: number
+  lastProfit: number
+  lastChart: number | null
+  history: WeekPoint[]
+  nextId: number
+}

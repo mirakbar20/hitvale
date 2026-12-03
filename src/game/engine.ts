@@ -1,0 +1,545 @@
+import {
+  BANKRUPTCY_LIMIT,
+  CAMPAIGN_TIERS,
+  CERT_THRESHOLDS,
+  CHART_SIZE,
+  PUBLISHER_ADVANCE,
+  PUBLISHER_CUT,
+  PUBLISHER_REACH,
+  REGIONS,
+  REISSUE_BASE_COST,
+  REISSUE_COOLDOWN_WEEKS,
+  START_CASH,
+  STUDIO_TIERS,
+  PRODUCER_TIERS,
+  WEEKLY_SALARY,
+} from './data'
+import { eraForYear, formatAvailable, type Era } from './eras'
+import { pick, randInt, randRange } from './rng'
+import type {
+  Artist,
+  Campaign,
+  Certification,
+  Distribution,
+  FormatId,
+  GameState,
+  GenreId,
+  Project,
+  RegionId,
+  Release,
+  ReleaseType,
+  Song,
+} from './types'
+
+const ARTIST_NAMES = [
+  'Neon Harbour',
+  'Полуночный трамвай',
+  'Velvet Static',
+  'Северный ветер',
+  'Echo Park',
+  'Кислотный дождь',
+  'Silver Skies',
+  'Городские птицы',
+  'Paper Tigers',
+  'Тихий океан',
+  'The Lantern Club',
+  'Голос из подвала',
+  'Midnight Cassette',
+  'Ржавый оркестр',
+  'Hollow Coast',
+  'Неоновый монах',
+]
+
+const SONG_WORDS = [
+  'Огонь',
+  'Стекло',
+  'Полночь',
+  'Беги',
+  'Тени',
+  'Небо',
+  'Радио',
+  'Дым',
+  'Волна',
+  'Север',
+  'Свет',
+  'Пыль',
+  'Магнит',
+  'Осколки',
+  'Метро',
+  'Гроза',
+]
+
+const GENRE_IDS: GenreId[] = ['rock', 'pop', 'electronic', 'hiphop', 'folk']
+const REGION_IDS: RegionId[] = ['ru', 'eu', 'us', 'asia', 'latam']
+
+function zeroRegions(): Record<RegionId, number> {
+  return { ru: 0, eu: 0, us: 0, asia: 0, latam: 0 }
+}
+
+function takeId(state: GameState, prefix: string): string {
+  const id = `${prefix}_${state.nextId}`
+  state.nextId += 1
+  return id
+}
+
+export function createInitialState(seed = 12345, startYear = 1950): GameState {
+  let rng = seed
+  const [name, r1] = pick(rng, ARTIST_NAMES)
+  rng = r1
+  const [genre, r2] = pick(rng, GENRE_IDS)
+  rng = r2
+  const [homeRegion, r3] = pick(rng, REGION_IDS)
+  rng = r3
+
+  const [songwriting, r4] = randInt(rng, 45, 75)
+  rng = r4
+  const [charisma, r5] = randInt(rng, 40, 80)
+  rng = r5
+  const [uniqueSound, r6] = randInt(rng, 40, 80)
+  rng = r6
+  const [collaborative, r7] = randInt(rng, 40, 75)
+  rng = r7
+
+  const artist: Artist = {
+    id: `artist_${seed}`,
+    name,
+    genre,
+    homeRegion,
+    stats: {
+      songwriting,
+      charisma,
+      uniqueSound,
+      collaborative,
+      energy: 100,
+      stress: 0,
+    },
+    fame: 5,
+    mode: 'work',
+  }
+
+  const recognition = zeroRegions()
+  recognition[homeRegion] = 30
+
+  return {
+    seed,
+    rngState: rng,
+    week: 1,
+    startYear,
+    cash: START_CASH,
+    artist,
+    project: null,
+    releases: [],
+    recognition,
+    log: [
+      {
+        week: 1,
+        text: `Лейбл основан в ${startYear} году. Ваш первый артист — ${name}.`,
+        kind: 'info',
+      },
+    ],
+    gameOver: false,
+    lastSales: 0,
+    lastCosts: 0,
+    lastProfit: 0,
+    lastChart: null,
+    history: [],
+    campaigns: [],
+    nextId: 1,
+  }
+}
+
+export function normalizeState(state: GameState): GameState {
+  if (!Array.isArray(state.history)) state.history = []
+  if (!Array.isArray(state.campaigns)) state.campaigns = []
+  for (const rel of state.releases ?? []) {
+    if (!rel.distribution) rel.distribution = 'own'
+    if (typeof rel.reissues !== 'number') rel.reissues = 0
+    if (typeof rel.chartPeak !== 'number') rel.chartPeak = rel.lastChart ?? 999
+  }
+  return state
+}
+
+export function currentYear(state: GameState): number {
+  return state.startYear + Math.floor((state.week - 1) / 52)
+}
+
+export function currentEra(state: GameState): Era {
+  return eraForYear(currentYear(state))
+}
+
+function pushLog(state: GameState, text: string, kind: 'info' | 'money' | 'event' = 'info'): void {
+  state.log.unshift({ week: state.week, text, kind })
+  if (state.log.length > 60) state.log.pop()
+}
+
+export function startProject(
+  state: GameState,
+  title: string,
+  targetSongs: number,
+  studioTier: number,
+  producerTier: number,
+): GameState {
+  if (state.project) return state
+  const next: GameState = structuredClone(state)
+  next.project = {
+    id: takeId(next, 'project'),
+    title,
+    targetSongs,
+    songs: [],
+    studioTier,
+    producerTier,
+    done: false,
+  }
+  const producerCost = PRODUCER_TIERS[producerTier].cost
+  next.cash -= producerCost
+  pushLog(
+    next,
+    `Начат проект «${title}» (${targetSongs} песен). Аванс продюсеру: $${producerCost}.`,
+    'money',
+  )
+  return next
+}
+
+function songQuality(state: GameState, studioMult: number, producerMult: number): [number, number] {
+  const energyFactor = 0.7 + state.artist.stats.energy / 333
+  const stressFactor = 1 - state.artist.stats.stress / 300
+  const focusFactor = state.artist.mode === 'focus' ? 1.08 : 1
+  const base = 1 + (state.artist.stats.songwriting / 100) * 2
+  const [noise, rng] = randRange(state.rngState, 0.9, 1.1)
+  const q = base * studioMult * producerMult * energyFactor * stressFactor * focusFactor * noise
+  return [Math.min(5, Math.max(1, q)), rng]
+}
+
+export function workWeek(state: GameState): GameState {
+  if (state.gameOver) return state
+  let next: GameState = structuredClone(state)
+  if (!next.project) {
+    pushLog(next, 'Нет активного проекта — неделя прошла впустую.', 'event')
+    return endWeek(next)
+  }
+  if (next.project.done) {
+    pushLog(next, `Проект «${next.project.title}» готов — выпустите релиз.`, 'event')
+    return endWeek(next)
+  }
+
+  const studio = STUDIO_TIERS[next.project.studioTier]
+  const artist = next.artist
+  if (artist.stats.energy < 15) {
+    pushLog(next, `${artist.name} выгорел: не хватает энергии на запись. Неделя ушла на восстановление.`, 'event')
+    return endWeek(next)
+  }
+
+  let rng = next.rngState
+  const [q, r1] = songQuality(next, studio.mult, PRODUCER_TIERS[next.project.producerTier].mult)
+  rng = r1
+  const [word, r2] = pick(rng, SONG_WORDS)
+  rng = r2
+  const [num, r3] = randInt(rng, 1, 9)
+  rng = r3
+  const song: Song = { id: takeId(next, 'song'), title: `${word} ${num}`, quality: Number(q.toFixed(2)) }
+  next.project.songs.push(song)
+
+  artist.stats.energy = Math.max(0, artist.stats.energy - 20)
+  artist.stats.stress = Math.min(100, artist.stats.stress + 8)
+  next.cash -= studio.weeklyCost
+  next.rngState = rng
+
+  pushLog(next, `Записана «${song.title}» — ${song.quality.toFixed(1)}★.`)
+
+  if (next.project.songs.length >= next.project.targetSongs) {
+    next.project.done = true
+    pushLog(next, `Проект «${next.project.title}» готов к релизу.`)
+  }
+  return endWeek(next)
+}
+
+function albumQuality(project: Project): number {
+  if (project.songs.length === 0) return 0
+  const sum = project.songs.reduce((a, s) => a + s.quality, 0)
+  return sum / project.songs.length
+}
+
+export function releaseProject(
+  state: GameState,
+  type: ReleaseType,
+  format: FormatId,
+  price: number,
+  distribution: Distribution = 'own',
+): GameState {
+  if (!state.project || !state.project.done) return state
+  const era = currentEra(state)
+  if (!formatAvailable(era, format)) return state
+  if (price <= 0) return state
+  const next: GameState = structuredClone(state)
+  const project: Project = state.project
+  const q =
+    type === 'album'
+      ? albumQuality(project)
+      : Math.max(...project.songs.map((s) => s.quality))
+
+  const release: Release = {
+    id: takeId(next, 'release'),
+    title: project.title,
+    type,
+    quality: Number(q.toFixed(2)),
+    format,
+    price,
+    hype: 45 + next.artist.stats.charisma * 0.35,
+    weeksOnMarket: 0,
+    totalSold: 0,
+    lastWeekSold: 0,
+    unitsByRegion: zeroRegions(),
+    chartPeak: 999,
+    lastChart: 999,
+    certification: null,
+    distribution,
+    reissues: 0,
+  }
+  next.releases.unshift(release)
+  next.project = null
+  let upfront = 1500
+  if (distribution === 'publisher') {
+    next.cash += PUBLISHER_ADVANCE
+    pushLog(next, `Издатель дал аванс $${PUBLISHER_ADVANCE} и забирает ${PUBLISHER_CUT * 100}% выручки.`, 'money')
+  }
+  next.cash -= upfront
+  next.lastCosts += upfront
+  pushLog(next, `Релиз «${release.title}» (${era.short}, ${type === 'album' ? 'альбом' : 'сингл'}).`, 'money')
+  return next
+}
+
+function certificationFor(units: number): Certification | null {
+  let result: Certification | null = null
+  for (const c of CERT_THRESHOLDS) {
+    if (units >= c.units) result = c.type
+  }
+  return result
+}
+
+export function marketWeek(state: GameState): GameState {
+  const next: GameState = structuredClone(state)
+  const era = currentEra(next)
+  let rng = next.rngState
+  let sales = 0
+  let costs = 0
+  let bestChart = 999
+
+  for (const rel of next.releases) {
+    rel.weeksOnMarket += 1
+    const decay = Math.pow(era.decay, rel.weeksOnMarket)
+    const weight = era.formatWeight[rel.format]
+    const basePrice = era.formatPrice[rel.format]
+    const unitCost = era.formatCost[rel.format]
+    const priceFactor = Math.max(0, 1.2 - Math.abs(rel.price - basePrice) / (basePrice * 2))
+    const reachMult = rel.distribution === 'publisher' ? PUBLISHER_REACH : 1
+    let weekUnits = 0
+
+    for (const region of REGIONS) {
+      const rec = next.recognition[region.id] / 100
+      const campaignBoost = next.campaigns
+        .filter((c) => c.region === region.id)
+        .reduce((a, c) => a + c.boost, 0)
+      if (rec <= 0.01 && campaignBoost === 0) continue
+      const [noise, r1] = randRange(rng, 0.9, 1.1)
+      rng = r1
+      const recFactor = (0.04 + rec * 0.9) * (1 + campaignBoost)
+      const units =
+        region.market *
+        era.regionWeight[region.id] *
+        recFactor *
+        Math.pow(rel.quality / 5, 1.2) *
+        (rel.hype / 100) *
+        weight *
+        priceFactor *
+        decay *
+        reachMult *
+        noise
+      rel.unitsByRegion[region.id] += Math.round(units)
+      weekUnits += units
+    }
+
+    rel.lastWeekSold = Math.round(weekUnits)
+    rel.totalSold += rel.lastWeekSold
+    rel.hype = Math.max(0, rel.hype - 4)
+    rel.lastChart =
+      rel.lastWeekSold > 0
+        ? Math.max(1, Math.min(CHART_SIZE, Math.round(CHART_SIZE - rel.lastWeekSold / 60)))
+        : 999
+    if (rel.lastChart < rel.chartPeak) rel.chartPeak = rel.lastChart
+    if (rel.lastChart < bestChart) bestChart = rel.lastChart
+    const grossSales = weekUnits * rel.price * (1 - era.piracy)
+    sales += rel.distribution === 'publisher' ? grossSales * (1 - PUBLISHER_CUT) : grossSales
+    costs += weekUnits * unitCost
+
+    const newCert = certificationFor(rel.totalSold)
+    if (newCert && newCert !== rel.certification) {
+      rel.certification = newCert
+      pushLog(next, `«${rel.title}» получил статус ${newCert.toUpperCase()}!`, 'event')
+    }
+
+    const gain = Math.min(1.5, Math.sqrt(weekUnits) / 12)
+    if (gain > 0 && rel.weeksOnMarket <= 12) {
+      for (const region of REGIONS) {
+        const dilution = 1 - next.recognition[region.id] / 100
+        const reach = rel.unitsByRegion[region.id] > 0 ? 1 : 0.15
+        next.recognition[region.id] = Math.min(
+          100,
+          next.recognition[region.id] + gain * reach * dilution,
+        )
+      }
+    }
+  }
+
+  const totalUnits = next.releases.reduce((a, r) => a + r.lastWeekSold, 0)
+
+  for (const c of next.campaigns) c.weeksLeft -= 1
+  next.campaigns = next.campaigns.filter((c) => c.weeksLeft > 0)
+
+  for (const region of REGIONS) {
+    next.recognition[region.id] = Math.max(
+      0,
+      next.recognition[region.id] * (1 - era.recognitionDecay),
+    )
+  }
+
+  const catalogCost = next.releases.filter((r) => r.weeksOnMarket > 1).length * 40
+  next.lastChart = bestChart < 999 ? bestChart : null
+
+  costs += WEEKLY_SALARY + catalogCost
+  next.cash += sales - costs
+  next.rngState = rng
+  next.lastSales = Math.round(sales)
+  next.lastCosts = Math.round(costs)
+  next.lastProfit = Math.round(sales - costs)
+
+  const avgRecognition =
+    REGIONS.reduce((a, r) => a + next.recognition[r.id], 0) / REGIONS.length
+  next.history.push({
+    week: next.week,
+    cash: Math.round(next.cash),
+    sales: next.lastSales,
+    costs: next.lastCosts,
+    units: totalUnits,
+    recognition: Number(avgRecognition.toFixed(1)),
+  })
+  if (next.history.length > 260) next.history.shift()
+
+  if (next.cash < BANKRUPTCY_LIMIT) {
+    next.gameOver = true
+    pushLog(next, 'Лейбл обанкротился. Игра окончена.', 'event')
+  }
+  return next
+}
+
+const EVENTS = [
+  'Артист жалуется на усталость от студии.',
+  'Радиостанция поставила трек в ночной эфир.',
+  'Фан-клуб прислал восторженные письма.',
+  'Журналист написал разгромный обзор.',
+  'Артист подумывает о сольном проекте.',
+]
+
+export function artistWeek(state: GameState): GameState {
+  const next: GameState = structuredClone(state)
+  let rng = next.rngState
+  const artist = next.artist
+  const [evIdx, r1] = randInt(rng, 0, EVENTS.length - 1)
+  rng = r1
+  next.rngState = rng
+
+  if (artist.mode === 'chill') {
+    artist.stats.stress = Math.max(0, artist.stats.stress - 30)
+    artist.stats.energy = Math.min(100, artist.stats.energy + 35)
+  } else if (artist.mode === 'focus') {
+    artist.stats.energy = Math.min(100, artist.stats.energy + 18)
+    artist.stats.stress = Math.min(100, artist.stats.stress + 10)
+  } else {
+    artist.stats.stress = Math.max(0, artist.stats.stress - 6)
+    artist.stats.energy = Math.min(100, artist.stats.energy + 12)
+  }
+
+  if (artist.stats.stress > 80) {
+    pushLog(next, `${artist.name} на грани выгорания. Срочно нужен отдых!`, 'event')
+  } else if (next.rngState % 7 === 0) {
+    pushLog(next, EVENTS[evIdx], 'event')
+  }
+  return next
+}
+
+function endWeek(state: GameState): GameState {
+  let next = marketWeek(state)
+  next = artistWeek(next)
+  next.week += 1
+  return next
+}
+
+export function advanceWeek(state: GameState): GameState {
+  if (state.gameOver) return state
+  return endWeek(state)
+}
+
+export function setArtistMode(state: GameState, mode: 'work' | 'focus' | 'chill'): GameState {
+  const next: GameState = structuredClone(state)
+  next.artist.mode = mode
+  return next
+}
+
+export function startCampaign(state: GameState, region: RegionId, tierIndex: number): GameState {
+  const tier = CAMPAIGN_TIERS[tierIndex]
+  if (!tier) return state
+  if (state.cash < tier.budget) return state
+  const next: GameState = structuredClone(state)
+  const campaign: Campaign = {
+    id: takeId(next, 'campaign'),
+    region,
+    weeksLeft: tier.weeks,
+    boost: tier.boost,
+  }
+  next.campaigns.push(campaign)
+  next.cash -= tier.budget
+  next.lastCosts += tier.budget
+  const regionName = REGIONS.find((r) => r.id === region)?.name ?? region
+  pushLog(next, `Промо «${tier.name}» в регионе ${regionName}: −$${tier.budget}.`, 'money')
+  return next
+}
+
+export function reissueRelease(state: GameState, releaseId: string): GameState {
+  const rel = state.releases.find((r) => r.id === releaseId)
+  if (!rel) return state
+  if (!rel.certification && rel.totalSold < 3000) return state
+  if (rel.weeksOnMarket < REISSUE_COOLDOWN_WEEKS) return state
+  if (rel.reissues >= 2) return state
+  const era = currentEra(state)
+  if (!formatAvailable(era, rel.format)) return state
+  const cost = REISSUE_BASE_COST * (rel.reissues + 1) * 2
+  if (state.cash < cost) return state
+
+  const next: GameState = structuredClone(state)
+  const target = next.releases.find((r) => r.id === releaseId)!
+  target.weeksOnMarket = 0
+  target.reissues += 1
+  target.hype = Math.max(target.hype, 30 + next.artist.stats.charisma * 0.2)
+  next.cash -= cost
+  next.lastCosts += cost
+  pushLog(next, `Переиздание «${target.title}» (#${target.reissues}): −$${cost}.`, 'money')
+  return next
+}
+
+export function endCampaign(state: GameState, campaignId: string): GameState {
+  const next: GameState = structuredClone(state)
+  next.campaigns = next.campaigns.filter((c) => c.id !== campaignId)
+  return next
+}
+
+export function restart(seed = Date.now() % 100000, startYear = 1950): GameState {
+  return createInitialState(seed, startYear)
+}
+
+export function availableFormats(state: GameState): FormatId[] {
+  const era = currentEra(state)
+  return (['vinyl', 'cassette', 'cd', 'digital'] as FormatId[]).filter((f) => formatAvailable(era, f))
+}
+
+export function eraGenreDemand(state: GameState): number {
+  return currentEra(state).genreDemand[state.artist.genre]
+}
