@@ -20,6 +20,7 @@ import {
   workWeek,
 } from '../game/engine'
 import type {
+  DifficultyId,
   Distribution,
   FormatId,
   GameState,
@@ -51,7 +52,7 @@ interface Actions {
   fire: (role: StaffRole) => void
   policy: (key: keyof Policies, value: boolean) => void
   eventChoice: (optionIndex: number) => void
-  resetTo: (seed: number, year: number) => void
+  resetTo: (seed: number, year: number, difficulty?: DifficultyId) => void
   importState: (raw: string) => boolean
   exportState: () => string
 }
@@ -211,8 +212,8 @@ export const useGame = create<Store>((set, get) => ({
       set({ game: next })
     },
 
-    resetTo: (seed, year) => {
-      const next = createInitialState(seed, year)
+    resetTo: (seed, year, difficulty = 'normal') => {
+      const next = createInitialState(seed, year, difficulty)
       persist(next)
       set({ game: next, tab: 'office' })
     },

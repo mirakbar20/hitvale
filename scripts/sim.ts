@@ -1,4 +1,4 @@
-import { advanceWeek, createInitialState, currentEra, currentYear, releaseProject, startProject, workWeek } from '../src/game/engine'
+import { advanceWeek, createInitialState, currentEra, currentYear, releaseProject, startCampaign, startProject, workWeek } from '../src/game/engine'
 import type { FormatId } from '../src/game/types'
 
 function bestFormat(year: number): FormatId {
@@ -25,6 +25,9 @@ function sim(startYear: number, seed: number, weeks: number) {
       s = releaseProject(s, 'album', f, era.formatPrice[f])
     } else {
       s = advanceWeek(s)
+    }
+    if (s.campaigns.length === 0 && s.cash > 12000) {
+      s = startCampaign(s, s.artist.homeRegion, 0)
     }
     if (s.gameOver) {
       rows.push(`BANKRUPT at week ${s.week}, year ${currentYear(s)}`)

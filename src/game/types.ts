@@ -4,6 +4,7 @@ export type FormatId = 'vinyl' | 'cassette' | 'cd' | 'digital'
 export type ArtistMode = 'work' | 'focus' | 'chill'
 export type Certification = 'gold' | 'platinum' | 'diamond'
 export type StaffRole = 'promo' | 'accountant' | 'lawyer' | 'producer'
+export type DifficultyId = 'easy' | 'normal' | 'hard' | 'sandbox'
 export type ArtistEventId =
   | 'interview'
   | 'exhaustion'
@@ -12,6 +13,16 @@ export type ArtistEventId =
   | 'poach'
   | 'lawsuit'
   | 'award'
+  | 'tv_show'
+  | 'critic'
+  | 'fan_letter'
+  | 'muse'
+  | 'feud'
+  | 'label_offer'
+  | 'charity'
+  | 'playlist'
+  | 'radio_hit'
+  | 'viral_clip'
 
 export interface PendingEvent {
   id: ArtistEventId
@@ -142,6 +153,7 @@ export interface GameState {
   rngState: number
   week: number
   startYear: number
+  difficulty: DifficultyId
   cash: number
   artist: Artist
   project: Project | null

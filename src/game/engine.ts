@@ -6,6 +6,7 @@ import {
   CAMPAIGN_TIERS,
   CERT_THRESHOLDS,
   CHART_SIZE,
+  difficultyById,
   FESTIVAL_COST,
   INCOME_TAX,
   MERCH_TIERS,
@@ -16,7 +17,6 @@ import {
   REISSUE_BASE_COST,
   REISSUE_COOLDOWN_WEEKS,
   STAFF_ROLES,
-  START_CASH,
   STUDIO_TIERS,
   PRODUCER_TIERS,
   TOUR_MAX_STOPS,
@@ -33,6 +33,7 @@ import type {
   ArtistEventId,
   Campaign,
   Certification,
+  DifficultyId,
   Distribution,
   FormatId,
   GameState,
@@ -101,10 +102,98 @@ function takeId(state: GameState, prefix: string): string {
   return id
 }
 
+const NAME_FIRST_EN = [
+  'Neon',
+  'Velvet',
+  'Silver',
+  'Midnight',
+  'Hollow',
+  'Paper',
+  'Golden',
+  'Crystal',
+  'Electric',
+  'Lunar',
+  'Rusty',
+  'Northern',
+  'Purple',
+  'Coastal',
+  'Iron',
+  'Wild',
+  'Blue',
+  'Broken',
+  'Secret',
+  'Distant',
+]
+
+const NAME_SECOND_EN = [
+  'Harbour',
+  'Static',
+  'Skies',
+  'Tigers',
+  'Club',
+  'Cassette',
+  'Coast',
+  'Echo',
+  'Parade',
+  'Garden',
+  'Signal',
+  'Machine',
+  'River',
+  'Motel',
+  'Choir',
+  'Church',
+  'Avenue',
+  'Orbit',
+]
+
+const NAME_FIRST_RU = [
+  'Неоновый',
+  'Полуночный',
+  'Северный',
+  'Тихий',
+  'Ржавый',
+  'Кислотный',
+  'Городской',
+  'Стеклянный',
+  'Ледяной',
+  'Огненный',
+]
+
+const NAME_SECOND_RU = [
+  'ветер',
+  'трамвай',
+  'дождь',
+  'птицы',
+  'океан',
+  'оркестр',
+  'монах',
+  'поезд',
+  'маяк',
+  'театр',
+]
+
+function generateArtistName(seed: number): [string, number] {
+  let rng = seed
+  const [roll, r1] = randInt(rng, 0, 19)
+  rng = r1
+  if (roll === 0) {
+    const [classic, r2] = pick(rng, ARTIST_NAMES)
+    return [classic, r2]
+  }
+  if (roll < 10) {
+    const [first, r2] = pick(rng, NAME_FIRST_EN)
+    const [second, r3] = pick(r2, NAME_SECOND_EN)
+    return [`${first} ${second}`, r3]
+  }
+  const [first, r2] = pick(rng, NAME_FIRST_RU)
+  const [second, r3] = pick(r2, NAME_SECOND_RU)
+  return [`${first} ${second}`, r3]
+}
+
 function createArtist(seed: number): [Artist, number] {
   let rng = seed
-  const [name, r1] = pick(rng, ARTIST_NAMES)
-  rng = r1
+  const [name, r0] = generateArtistName(rng)
+  rng = r0
   const [genre, r2] = pick(rng, GENRE_IDS)
   rng = r2
   const [homeRegion, r3] = pick(rng, REGION_IDS)
@@ -157,7 +246,11 @@ function createRivals(seed: number, count = 3): [RivalLabel[], number] {
   return [rivals, rng]
 }
 
-export function createInitialState(seed = 12345, startYear = 1950): GameState {
+export function createInitialState(
+  seed = 12345,
+  startYear = 1950,
+  difficulty: DifficultyId = 'normal',
+): GameState {
   let rng = seed
   const [artist, r1] = createArtist(seed)
   rng = r1
@@ -165,6 +258,7 @@ export function createInitialState(seed = 12345, startYear = 1950): GameState {
   rng = r2
   const name = artist.name
   const homeRegion = artist.homeRegion
+  const diff = difficultyById(difficulty)
 
   const recognition = zeroRegions()
   recognition[homeRegion] = 30
@@ -174,7 +268,8 @@ export function createInitialState(seed = 12345, startYear = 1950): GameState {
     rngState: rng,
     week: 1,
     startYear,
-    cash: START_CASH,
+    difficulty: diff.id,
+    cash: diff.startCash,
     artist,
     project: null,
     releases: [],
@@ -229,6 +324,7 @@ export function normalizeState(state: GameState): GameState {
   if (state.pendingEvent === undefined) state.pendingEvent = null
   if (typeof state.awards !== 'number') state.awards = 0
   if (typeof state.artistChanges !== 'number') state.artistChanges = 0
+  if (!state.difficulty) state.difficulty = 'normal'
   for (const rel of state.releases ?? []) {
     if (!rel.distribution) rel.distribution = 'own'
     if (typeof rel.reissues !== 'number') rel.reissues = 0
@@ -255,10 +351,12 @@ export function hasStaff(state: GameState, role: StaffRole): boolean {
 }
 
 export function staffSalary(state: GameState): number {
-  return state.staff.reduce(
+  const mult = difficultyById(state.difficulty ?? 'normal').salaryMult
+  const base = state.staff.reduce(
     (sum, s) => sum + (STAFF_ROLES.find((r) => r.id === s.role)?.salary ?? 0),
     0,
   )
+  return Math.round(base * mult)
 }
 
 export function campaignCost(state: GameState, tierIndex: number): number {
@@ -420,6 +518,7 @@ function certificationFor(units: number): Certification | null {
 export function marketWeek(state: GameState): GameState {
   const next: GameState = structuredClone(state)
   const era = currentEra(next)
+  const demandMult = difficultyById(next.difficulty ?? 'normal').demandMult
   let rng = next.rngState
   let sales = 0
   let costs = 0
@@ -456,6 +555,7 @@ export function marketWeek(state: GameState): GameState {
         decay *
         reachMult *
         rivalDrag *
+        demandMult *
         noise
       rel.unitsByRegion[region.id] += Math.round(units)
       weekUnits += units
@@ -480,11 +580,13 @@ export function marketWeek(state: GameState): GameState {
       pushLog(next, `«${rel.title}» получил статус ${newCert.toUpperCase()}!`, 'event')
     }
 
-    const gain = Math.min(1.5, Math.sqrt(weekUnits) / 12)
+    const priorReleases = next.releases.filter((r) => r.weeksOnMarket > 1).length
+    const saturation = 8 / (8 + priorReleases)
+    const gain = Math.min(0.9, Math.sqrt(weekUnits) / 22) * saturation
     if (gain > 0 && rel.weeksOnMarket <= 12) {
       for (const region of REGIONS) {
         const dilution = 1 - next.recognition[region.id] / 100
-        const reach = rel.unitsByRegion[region.id] > 0 ? 1 : 0.15
+        const reach = rel.unitsByRegion[region.id] > 0 ? 1 : 0.1
         next.recognition[region.id] = Math.min(
           100,
           next.recognition[region.id] + gain * reach * dilution,
@@ -512,10 +614,14 @@ export function marketWeek(state: GameState): GameState {
     )
   }
 
-  const catalogCost = next.releases.filter((r) => r.weeksOnMarket > 1).length * 40
+  const catalogSize = next.releases.filter((r) => r.weeksOnMarket > 1).length
+  const catalogCost = catalogSize * 50 + catalogSize * catalogSize * 0.5
   next.lastChart = bestChart < 999 ? bestChart : null
 
-  costs += WEEKLY_SALARY + catalogCost + staffSalary(next)
+  const weeklySalary = Math.round(
+    WEEKLY_SALARY * difficultyById(next.difficulty ?? 'normal').salaryMult,
+  )
+  costs += weeklySalary + catalogCost + staffSalary(next)
 
   const preTax = sales - costs
   const tax = preTax > 0 ? Math.round(preTax * taxRate(next)) : 0
@@ -539,7 +645,7 @@ export function marketWeek(state: GameState): GameState {
   })
   if (next.history.length > 260) next.history.shift()
 
-  if (next.cash < BANKRUPTCY_LIMIT) {
+  if (next.cash < BANKRUPTCY_LIMIT && difficultyById(next.difficulty ?? 'normal').bankruptcy) {
     next.gameOver = true
     pushLog(next, 'Лейбл обанкротился. Игра окончена.', 'event')
   }
@@ -552,7 +658,66 @@ const EVENTS = [
   'Фан-клуб прислал восторженные письма.',
   'Журналист написал разгромный обзор.',
   'Артист подумывает о сольном проекте.',
+  'Фотограф из музыкального журнала просит съёмку.',
+  'Бар в родном городе назвал коктейль в честь артиста.',
+  'Диджей сделал ремикс без разрешения.',
+  'Артист записал демо на телефон в поезде.',
+  'Фанаты собрали деньги на билборд с датой релиза.',
+  'Студийный кот уснул на пульте и чуть не сорвал дубль.',
+  'Местная газета назвала артиста «голосом поколения».',
+  'Сосед по студии попросил спеть на его демо.',
+  'Артист купил на барахолке старую гитару и не расстаётся с ней.',
+  'Плейлист с треком набрал первую тысячу добавлений.',
+  'Кавер-группа играет трек артиста на свадьбах.',
+  'Артист отказался от интервью ради репетиции.',
+  'Винтажный магазин предложил коллаборацию.',
+  'Продюсер нашёл в архиве неиспользованный дубль.',
+  'Артист впервые услышал свой трек в такси.',
+  'Музыкальный блог включил трек в подборку недели.',
+  'Артист поспорил с басистом о порядке песен в альбоме.',
+  'Тётушка артиста продаёт самодельные футболки с его логотипом.',
+  'Школьный оркестр разучил мелодию артиста.',
+  'Сессия прошла идеально с первого дубля.',
+  'Артист потерял голос на два дня и написал стихи.',
+  'Виниловый магазин заказал дополнительный тираж.',
+  'Кто-то оставил восторженный отзыв на кассете в комиссионке.',
+  'Артист придумал название тура в душе.',
+  'Соседи вызвали полицию из-за ночной репетиции.',
+  'Мем с артистом разошёлся по чатам.',
+  'Бариста узнал артиста и включил его трек.',
+  'Артист отказался от рекламы газировки.',
+  'Критик из фanzина похвалил обложку.',
+  'Артист подарил демо-кассету случайному фанату.',
+  'Коллекционер заплатил за первый тираж втрое.',
+  'Радиоведущий перепутал имя артиста в эфире.',
+  'Артист начал вести дневник гастролей.',
+  'Звукорежиссёр признался, что фанат ещё с первых демо.',
+  'Артист записал джингл для пиратской радиостанции.',
+  'На студии сломалась лента — сессию перенесли.',
+  'Клуб в Европе просит включить город в тур.',
+  'Фан перевёл артисту деньги на новую педаль.',
+  'Артист пересмотрел старые записи и нашёл забытый хит.',
+  'Журнал мод хочет взять трек для показа.',
+  'Артист пообещал фанатам сыграть редкую би-сайд.',
+  'Продюсер предложил перезаписать старый трек.',
+  'Ночной диджей поставил трек четыре раза подряд.',
+  'Артист и барабанщик поссорились из-за темпа.',
+  'Студию затопило, но ленты спасли.',
+  'Первый тираж раскупили за выходные.',
+  'Артист дал автограф на чеке в магазине.',
+  'Появился первый фан-сайт артиста.',
+  'Артист отказался менять текст ради ротации.',
+  'Гастрольный автобус сломался по дороге в клуб.',
+  'Бэк-вокалистка привела на сессию всю семью.',
+  'Артист получил письмо из другой страны без обратного адреса.',
+  'Мастеринг-инженер похвалил низ.',
+  'Артист случайно записал идеальный дубль в перерыве.',
+  'Фанаты сделали фanzин с интервью и рисунками.',
+  'Артист выступил на ярмарке бесплатно и собрал толпу.',
+  'Музыкальный критик сменил гнев на милость.',
 ]
+
+export const FLAVOR_EVENT_COUNT = EVENTS.length
 
 export function artistWeek(state: GameState): GameState {
   const next: GameState = structuredClone(state)
@@ -623,13 +788,23 @@ function maybeTriggerEvent(state: GameState): GameState {
   if (stress > 60) chance += 0.07
   if (fame > 40) chance += 0.03
   if (state.releases.some((r) => r.certification && r.weeksOnMarket < 4)) chance += 0.03
+  chance *= difficultyById(state.difficulty ?? 'normal').eventChanceMult
 
   if (roll > chance) return { ...state, rngState: rng }
 
-  const candidates: ArtistEventId[] = ['interview', 'conflict']
+  const candidates: ArtistEventId[] = [
+    'interview',
+    'conflict',
+    'critic',
+    'fan_letter',
+    'muse',
+    'tv_show',
+    'radio_hit',
+    'charity',
+  ]
   if (stress > 55) candidates.push('exhaustion', 'addiction')
-  if (fame > 30) candidates.push('poach')
-  if (fame > 20) candidates.push('lawsuit', 'award')
+  if (fame > 20) candidates.push('lawsuit', 'award', 'playlist', 'viral_clip', 'feud')
+  if (fame > 30) candidates.push('poach', 'label_offer')
 
   const [idx, r2] = randInt(rng, 0, candidates.length - 1)
   const id = candidates[idx]
@@ -761,6 +936,156 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         pushLog(next, `${artist.name} получил премию! Слава +5, узнаваемость +2 везде.`, 'event')
       } else {
         pushLog(next, 'Артист пропустил церемонию. Награда досталась конкуренту.', 'event')
+      }
+      break
+    }
+    case 'tv_show': {
+      if (optionIndex === 0) {
+        for (const r of REGIONS) {
+          next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 4)
+        }
+        artist.stats.stress = Math.min(100, artist.stats.stress + 10)
+        pushLog(next, 'Эфир на вечернем шоу: узнаваемость +4 везде, стресс +10.', 'event')
+      } else {
+        artist.stats.energy = Math.min(100, artist.stats.energy + 5)
+        pushLog(next, 'Артист отказался от эфира и выспался.', 'event')
+      }
+      break
+    }
+    case 'critic': {
+      if (optionIndex === 0) {
+        artist.fame = Math.min(100, artist.fame + 2)
+        for (const r of REGIONS) {
+          next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 1)
+        }
+        artist.stats.stress = Math.min(100, artist.stats.stress + 8)
+        pushLog(next, 'Ответ критику поднял шум: слава +2, узнаваемость +1 везде.', 'event')
+      } else {
+        artist.stats.stress = Math.min(100, artist.stats.stress + 3)
+        pushLog(next, 'Критика осталась без ответа.', 'event')
+      }
+      break
+    }
+    case 'fan_letter': {
+      if (optionIndex === 0) {
+        next.recognition[artist.homeRegion] = Math.min(
+          100,
+          next.recognition[artist.homeRegion] + 2,
+        )
+        artist.stats.stress = Math.max(0, artist.stats.stress - 5)
+        pushLog(next, 'Письмо фаната прочитано в эфире: домашний регион +2, стресс −5.', 'event')
+      } else {
+        artist.stats.energy = Math.min(100, artist.stats.energy + 5)
+        pushLog(next, 'Артист сохранил письмо себе.', 'event')
+      }
+      break
+    }
+    case 'muse': {
+      if (optionIndex === 0) {
+        if (next.project && !next.project.done) {
+          const base = 1 + (artist.stats.songwriting / 100) * 2
+          const quality = Math.min(5, Math.max(1, base * 1.1))
+          const song: Song = {
+            id: takeId(next, 'song'),
+            title: 'Озарение',
+            quality: Number(quality.toFixed(2)),
+          }
+          next.project.songs.push(song)
+          pushLog(next, '«Озарение» записано в проект без недели студии.', 'event')
+          if (next.project.songs.length >= next.project.targetSongs) {
+            next.project.done = true
+            pushLog(next, `Проект «${next.project.title}» готов к релизу.`)
+          }
+        } else {
+          artist.stats.energy = Math.min(100, artist.stats.energy + 8)
+          pushLog(next, 'Мелодия записана в блокнот: энергия +8.', 'event')
+        }
+      } else {
+        artist.stats.energy = Math.min(100, artist.stats.energy + 8)
+        pushLog(next, 'Идея отложена — артист отдохнул.', 'event')
+      }
+      break
+    }
+    case 'feud': {
+      if (optionIndex === 0) {
+        artist.fame = Math.min(100, artist.fame + 3)
+        artist.stats.stress = Math.min(100, artist.stats.stress + 10)
+        for (const r of REGIONS) {
+          next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 2)
+        }
+        pushLog(next, 'Дисстрек взорвал чарты: слава +3, стресс +10.', 'event')
+      } else {
+        pushLog(next, 'Артист проигнорировал выпад коллеги.', 'event')
+      }
+      break
+    }
+    case 'label_offer': {
+      if (optionIndex === 0) {
+        next.cash += 25000
+        next.lastSales += 25000
+        const [newArtist, r2] = createArtist(next.rngState + next.artistChanges * 97)
+        rng = r2
+        next.artist = newArtist
+        next.project = null
+        next.artistChanges += 1
+        next.recognition = zeroRegions()
+        next.recognition[newArtist.homeRegion] = 20
+        pushLog(next, `Контракт продан за $25 000. Новый артист — ${newArtist.name}.`, 'money')
+      } else {
+        artist.fame = Math.min(100, artist.fame + 2)
+        pushLog(next, 'Мейджор получил отказ. Артист ценит верность.', 'event')
+      }
+      break
+    }
+    case 'charity': {
+      if (optionIndex === 0) {
+        next.cash -= 2000
+        next.lastCosts += 2000
+        for (const r of REGIONS) {
+          next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 3)
+        }
+        pushLog(next, 'Благотворительный концерт: узнаваемость +3 везде, −$2 000.', 'money')
+      } else {
+        pushLog(next, 'Фонд получил вежливый отказ.', 'event')
+      }
+      break
+    }
+    case 'playlist': {
+      if (optionIndex === 0) {
+        next.cash -= 3000
+        next.lastCosts += 3000
+        for (const rel of next.releases) rel.hype = Math.min(100, rel.hype + 20)
+        pushLog(next, 'Трек добавили в крупный плейлист: −$3 000, продажи растут.', 'money')
+      } else {
+        pushLog(next, 'Плейлист отклонён.', 'event')
+      }
+      break
+    }
+    case 'radio_hit': {
+      if (optionIndex === 0) {
+        next.recognition[artist.homeRegion] = Math.min(
+          100,
+          next.recognition[artist.homeRegion] + 3,
+        )
+        pushLog(next, 'Трек в прайм-тайме радио: домашний регион +3.', 'event')
+      } else {
+        pushLog(next, 'Радиостанция осталась без эксклюзива.', 'event')
+      }
+      break
+    }
+    case 'viral_clip': {
+      if (optionIndex === 0) {
+        next.cash -= 1000
+        next.lastCosts += 1000
+        for (const r of REGIONS) {
+          next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 3)
+        }
+        pushLog(next, 'Волна поддержки вирусного клипа: узнаваемость +3 везде, −$1 000.', 'money')
+      } else {
+        for (const r of REGIONS) {
+          next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 1)
+        }
+        pushLog(next, 'Вирусный клип сам принёс узнаваемость +1 везде.', 'event')
       }
       break
     }

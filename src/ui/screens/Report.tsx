@@ -3,12 +3,15 @@ import { useGameActions, useGameState } from '../store'
 import { money, num } from '../format'
 import { Sparkline } from '../Charts'
 import { START_YEARS } from '../../game/eras'
+import { DIFFICULTIES } from '../../game/data'
+import type { DifficultyId } from '../../game/types'
 
 export function Report() {
   const game = useGameState()
   const actions = useGameActions()
 
   const [startYear, setStartYear] = useState(1950)
+  const [difficulty, setDifficulty] = useState<DifficultyId>('normal')
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -105,7 +108,7 @@ export function Report() {
 
       <section className="card danger-zone">
         <h3>Новая игра</h3>
-        <div className="row wrap">
+        <div className="stack">
           <label className="field inline">
             <span>Стартовый год</span>
             <select value={startYear} onChange={(e) => setStartYear(Number(e.target.value))}>
@@ -116,11 +119,25 @@ export function Report() {
               ))}
             </select>
           </label>
+          <label className="field inline">
+            <span>Сложность</span>
+            <select
+              value={difficulty}
+              onChange={(e) => setDifficulty(e.target.value as DifficultyId)}
+            >
+              {DIFFICULTIES.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="muted tiny">{DIFFICULTIES.find((d) => d.id === difficulty)?.description}</p>
           <button
             className="danger"
             onClick={() => {
               if (confirm('Начать новую игру? Текущий прогресс будет потерян.')) {
-                actions.resetTo(Date.now() % 100000, startYear)
+                actions.resetTo(Date.now() % 100000, startYear, difficulty)
               }
             }}
           >

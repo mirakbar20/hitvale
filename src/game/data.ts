@@ -1,11 +1,67 @@
-import type { FormatId, GenreId, RegionId, StaffRole } from './types'
+import type { DifficultyId, FormatId, GenreId, RegionId, StaffRole } from './types'
+
+export const DIFFICULTIES: Array<{
+  id: DifficultyId
+  name: string
+  description: string
+  startCash: number
+  salaryMult: number
+  eventChanceMult: number
+  demandMult: number
+  bankruptcy: boolean
+}> = [
+  {
+    id: 'easy',
+    name: 'Лёгкая',
+    description: 'Больше стартовых денег, ниже зарплаты, реже события и выше спрос.',
+    startCash: 45000,
+    salaryMult: 0.8,
+    eventChanceMult: 0.8,
+    demandMult: 1.15,
+    bankruptcy: true,
+  },
+  {
+    id: 'normal',
+    name: 'Обычная',
+    description: 'Стандартный баланс HITVALE.',
+    startCash: 20000,
+    salaryMult: 1,
+    eventChanceMult: 1,
+    demandMult: 1,
+    bankruptcy: true,
+  },
+  {
+    id: 'hard',
+    name: 'Сложная',
+    description: 'Меньше денег, дороже штат, события чаще, спрос ниже.',
+    startCash: 14000,
+    salaryMult: 1.25,
+    eventChanceMult: 1.2,
+    demandMult: 0.9,
+    bankruptcy: true,
+  },
+  {
+    id: 'sandbox',
+    name: 'Песочница',
+    description: 'Большой капитал и никакого банкротства — для экспериментов.',
+    startCash: 100000,
+    salaryMult: 0,
+    eventChanceMult: 0.5,
+    demandMult: 1,
+    bankruptcy: false,
+  },
+]
+
+export function difficultyById(id: DifficultyId) {
+  return DIFFICULTIES.find((d) => d.id === id) ?? DIFFICULTIES[1]
+}
 
 export const REGIONS: Array<{ id: RegionId; name: string; market: number }> = [
-  { id: 'ru', name: 'Россия и СНГ', market: 2250 },
-  { id: 'eu', name: 'Европа', market: 5500 },
-  { id: 'us', name: 'Северная Америка', market: 7500 },
-  { id: 'asia', name: 'Азия', market: 4500 },
-  { id: 'latam', name: 'Латинская Америка', market: 2000 },
+  { id: 'ru', name: 'Россия и СНГ', market: 1500 },
+  { id: 'eu', name: 'Европа', market: 3600 },
+  { id: 'us', name: 'Северная Америка', market: 5000 },
+  { id: 'asia', name: 'Азия', market: 3000 },
+  { id: 'latam', name: 'Латинская Америка', market: 1300 },
 ]
 
 export const GENRES: Array<{ id: GenreId; name: string }> = [
