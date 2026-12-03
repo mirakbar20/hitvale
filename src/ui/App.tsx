@@ -10,6 +10,7 @@ import { Staff } from './screens/Staff'
 import { Artist } from './screens/Artist'
 import { Report } from './screens/Report'
 import { Onboarding } from './components/Onboarding'
+import { EventModal } from './components/EventModal'
 import { useEffect, useState } from 'react'
 
 const TABS: Array<{ id: TabId; label: string; icon: string }> = [
@@ -98,7 +99,7 @@ export default function GameApp() {
               <b>{game.week}</b>
             </div>
           )}
-          <button className="primary" onClick={actions.advance}>
+          <button className="primary" onClick={actions.advance} disabled={Boolean(game.pendingEvent)}>
             {narrow ? '→' : 'Неделя →'}
           </button>
         </div>
@@ -130,6 +131,7 @@ export default function GameApp() {
       )}
 
       <Onboarding />
+      <EventModal />
     </div>
   )
 }

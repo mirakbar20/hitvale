@@ -26,9 +26,11 @@ import {
   WEEKLY_SALARY,
 } from './data'
 import { eraForYear, formatAvailable, type Era } from './eras'
+import { ARTIST_EVENTS, RIVAL_NAMES, rivalPressure } from './events'
 import { pick, randInt, randRange } from './rng'
 import type {
   Artist,
+  ArtistEventId,
   Campaign,
   Certification,
   Distribution,
@@ -41,6 +43,7 @@ import type {
   RegionId,
   Release,
   ReleaseType,
+  RivalLabel,
   Song,
   StaffMember,
   StaffRole,
@@ -98,7 +101,7 @@ function takeId(state: GameState, prefix: string): string {
   return id
 }
 
-export function createInitialState(seed = 12345, startYear = 1950): GameState {
+function createArtist(seed: number): [Artist, number] {
   let rng = seed
   const [name, r1] = pick(rng, ARTIST_NAMES)
   rng = r1
@@ -132,6 +135,36 @@ export function createInitialState(seed = 12345, startYear = 1950): GameState {
     fame: 5,
     mode: 'work',
   }
+  return [artist, rng]
+}
+
+function createRivals(seed: number, count = 3): [RivalLabel[], number] {
+  let rng = seed
+  const rivals: RivalLabel[] = []
+  const pool = [...RIVAL_NAMES]
+  for (let i = 0; i < count; i += 1) {
+    const [idx, r1] = randInt(rng, 0, pool.length - 1)
+    rng = r1
+    const name = pool.splice(idx, 1)[0]
+    const [power, r2] = randInt(rng, 20, 70)
+    rng = r2
+    const [genre, r3] = pick(rng, GENRE_IDS)
+    rng = r3
+    const [homeRegion, r4] = pick(rng, REGION_IDS)
+    rng = r4
+    rivals.push({ id: `rival_${i}`, name, genre, homeRegion, power, lastHit: 0 })
+  }
+  return [rivals, rng]
+}
+
+export function createInitialState(seed = 12345, startYear = 1950): GameState {
+  let rng = seed
+  const [artist, r1] = createArtist(seed)
+  rng = r1
+  const [rivals, r2] = createRivals(rng)
+  rng = r2
+  const name = artist.name
+  const homeRegion = artist.homeRegion
 
   const recognition = zeroRegions()
   recognition[homeRegion] = 30
@@ -171,6 +204,10 @@ export function createInitialState(seed = 12345, startYear = 1950): GameState {
       autoMerch: false,
       autoRest: false,
     },
+    rivals,
+    pendingEvent: null,
+    awards: 0,
+    artistChanges: 0,
     nextId: 1,
   }
 }
@@ -186,6 +223,12 @@ export function normalizeState(state: GameState): GameState {
     state.policies = { autoPromo: false, autoReissue: false, autoMerch: false, autoRest: false }
   }
   if (typeof state.lastTax !== 'number') state.lastTax = 0
+  if (!Array.isArray(state.rivals) || state.rivals.length === 0) {
+    state.rivals = createRivals(state.rngState)[0]
+  }
+  if (state.pendingEvent === undefined) state.pendingEvent = null
+  if (typeof state.awards !== 'number') state.awards = 0
+  if (typeof state.artistChanges !== 'number') state.artistChanges = 0
   for (const rel of state.releases ?? []) {
     if (!rel.distribution) rel.distribution = 'own'
     if (typeof rel.reissues !== 'number') rel.reissues = 0
@@ -401,6 +444,7 @@ export function marketWeek(state: GameState): GameState {
       const [noise, r1] = randRange(rng, 0.9, 1.1)
       rng = r1
       const recFactor = (0.04 + rec * 0.9) * (1 + campaignBoost)
+      const rivalDrag = 1 - rivalPressure(next)
       const units =
         region.market *
         era.regionWeight[region.id] *
@@ -411,6 +455,7 @@ export function marketWeek(state: GameState): GameState {
         priceFactor *
         decay *
         reachMult *
+        rivalDrag *
         noise
       rel.unitsByRegion[region.id] += Math.round(units)
       weekUnits += units
@@ -536,9 +581,200 @@ export function artistWeek(state: GameState): GameState {
   return next
 }
 
+function rivalWeek(state: GameState): GameState {
+  if (!state.rivals?.length) return state
+  const [roll, r1] = randRange(state.rngState, 0, 1)
+  let rng = r1
+  let label: RivalLabel | null = null
+  let best = -1
+  for (const r of state.rivals) {
+    if (r.genre === state.artist.genre || r.homeRegion === state.artist.homeRegion) {
+      if (r.power > best) {
+        best = r.power
+        label = r
+      }
+    }
+  }
+  if (!label) label = state.rivals[0]
+
+  if (roll < 0.16) {
+    const [gain, r2] = randRange(rng, 1, 5)
+    rng = r2
+    label.lastHit = Math.round(gain)
+    label.power = Math.min(100, label.power + gain)
+    state.rngState = rng
+    return state
+  }
+
+  label.lastHit = 0
+  label.power = Math.max(10, label.power - 2)
+  state.rngState = rng
+  return state
+}
+
+function maybeTriggerEvent(state: GameState): GameState {
+  if (state.pendingEvent) return state
+
+  const [roll, rng] = randRange(state.rngState, 0, 1)
+  const stress = state.artist.stats.stress
+  const fame = state.artist.fame
+
+  let chance = 0.05
+  if (stress > 60) chance += 0.07
+  if (fame > 40) chance += 0.03
+  if (state.releases.some((r) => r.certification && r.weeksOnMarket < 4)) chance += 0.03
+
+  if (roll > chance) return { ...state, rngState: rng }
+
+  const candidates: ArtistEventId[] = ['interview', 'conflict']
+  if (stress > 55) candidates.push('exhaustion', 'addiction')
+  if (fame > 30) candidates.push('poach')
+  if (fame > 20) candidates.push('lawsuit', 'award')
+
+  const [idx, r2] = randInt(rng, 0, candidates.length - 1)
+  const id = candidates[idx]
+  return {
+    ...state,
+    rngState: r2,
+    pendingEvent: { id, week: state.week },
+  }
+}
+
+export function resolveEvent(state: GameState, optionIndex: number): GameState {
+  const pending = state.pendingEvent
+  if (!pending) return state
+  const def = ARTIST_EVENTS[pending.id]
+  if (!def || optionIndex < 0 || optionIndex >= def.options.length) return state
+
+  const next: GameState = structuredClone(state)
+  next.pendingEvent = null
+  let rng = next.rngState
+  const artist = next.artist
+
+  switch (pending.id) {
+    case 'interview': {
+      if (optionIndex === 0) {
+        artist.fame = Math.min(100, artist.fame + 4)
+        artist.stats.stress = Math.min(100, artist.stats.stress + 15)
+        for (const r of REGIONS) {
+          next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 2)
+        }
+        pushLog(next, 'Интервью вызвало бурю: слава растёт, нервы тоже.', 'event')
+      } else if (optionIndex === 1) {
+        pushLog(next, 'Артист ушёл от ответа. Пресса осталась равнодушной.', 'event')
+      } else {
+        next.recognition[artist.homeRegion] = Math.min(
+          100,
+          next.recognition[artist.homeRegion] + 3 + artist.stats.charisma / 50,
+        )
+        pushLog(next, 'Шутка артиста стала мемом — домашний регион оживился.', 'event')
+      }
+      break
+    }
+    case 'exhaustion': {
+      if (optionIndex === 0) {
+        next.cash -= 1000
+        next.lastCosts += 1000
+        artist.stats.stress = Math.max(0, artist.stats.stress - 40)
+        artist.stats.energy = Math.min(100, artist.stats.energy + 50)
+        pushLog(next, 'Артист ушёл в отпуск: −$1 000, силы восстановлены.', 'money')
+      } else {
+        next.cash += 2000
+        next.lastSales += 2000
+        artist.stats.stress = Math.min(100, artist.stats.stress + 20)
+        pushLog(next, 'Артист дотерпел: +$2 000 с концертов, стресс вырос.', 'money')
+      }
+      break
+    }
+    case 'addiction': {
+      if (optionIndex === 0) {
+        next.cash -= 8000
+        next.lastCosts += 8000
+        artist.stats.stress = Math.max(0, artist.stats.stress - 50)
+        artist.stats.energy = Math.min(100, artist.stats.energy + 30)
+        pushLog(next, 'Курс реабилитации оплачен: −$8 000, артист в порядке.', 'money')
+      } else {
+        artist.stats.energy = Math.max(0, artist.stats.energy - 20)
+        artist.stats.stress = Math.min(100, artist.stats.stress + 25)
+        pushLog(next, 'Слухи о веществах растут: энергия падает, стресс растёт.', 'event')
+      }
+      break
+    }
+    case 'conflict': {
+      if (optionIndex === 0) {
+        next.cash -= 1500
+        next.lastCosts += 1500
+        artist.stats.stress = Math.max(0, artist.stats.stress - 15)
+        artist.fame = Math.min(100, artist.fame + 2)
+        pushLog(next, 'Вы встали на сторону артиста: он вдохновлён, −$1 500.', 'money')
+      } else {
+        artist.stats.stress = Math.min(100, artist.stats.stress + 12)
+        artist.stats.energy = Math.min(100, artist.stats.energy + 10)
+        pushLog(next, 'Продюсер победил: артист затаил обиду, но работа идёт.', 'event')
+      }
+      break
+    }
+    case 'poach': {
+      if (optionIndex === 0) {
+        next.cash -= 10000
+        next.lastCosts += 10000
+        artist.fame = Math.min(100, artist.fame + 3)
+        pushLog(next, 'Контракт перебит: −$10 000, артист остался.', 'money')
+      } else {
+        const [newArtist, r2] = createArtist(next.rngState + next.artistChanges * 97)
+        rng = r2
+        next.artist = newArtist
+        next.project = null
+        next.artistChanges += 1
+        next.recognition = zeroRegions()
+        next.recognition[newArtist.homeRegion] = 20
+        pushLog(next, `${artist.name} ушёл к конкурентам. Новый артист — ${newArtist.name}.`, 'event')
+      }
+      break
+    }
+    case 'lawsuit': {
+      if (optionIndex === 0) {
+        next.cash -= 15000
+        next.lastCosts += 15000
+        pushLog(next, 'Иск урегулирован: −$15 000.', 'money')
+      } else {
+        const [roll, r2] = randRange(rng, 0, 1)
+        rng = r2
+        if (roll < 0.5) {
+          next.cash -= 30000
+          next.lastCosts += 30000
+          pushLog(next, 'Суд проигран: −$30 000.', 'money')
+        } else {
+          artist.fame = Math.min(100, artist.fame + 4)
+          pushLog(next, 'Суд выигран: артист оправдан, репутация укрепилась.', 'event')
+        }
+      }
+      break
+    }
+    case 'award': {
+      if (optionIndex === 0) {
+        next.awards += 1
+        artist.fame = Math.min(100, artist.fame + 5)
+        for (const r of REGIONS) {
+          next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 2)
+        }
+        pushLog(next, `${artist.name} получил премию! Слава +5, узнаваемость +2 везде.`, 'event')
+      } else {
+        pushLog(next, 'Артист пропустил церемонию. Награда досталась конкуренту.', 'event')
+      }
+      break
+    }
+  }
+
+  next.rngState = rng
+  return next
+}
+
 function endWeek(state: GameState): GameState {
   let next = marketWeek(state)
   next = artistWeek(next)
+  next = rivalWeek(next)
+  next = maybeTriggerEvent(next)
   next = applyPolicies(next)
   next.week += 1
   return next
@@ -847,6 +1083,10 @@ export function availableFormats(state: GameState): FormatId[] {
 
 export function eraGenreDemand(state: GameState): number {
   return currentEra(state).genreDemand[state.artist.genre]
+}
+
+export function rivalPressureFor(state: GameState): number {
+  return rivalPressure(state)
 }
 
 export function cancelTour(state: GameState): GameState {

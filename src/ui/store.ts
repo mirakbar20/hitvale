@@ -9,6 +9,7 @@ import {
   orderMerch,
   reissueRelease,
   releaseProject,
+  resolveEvent,
   runFestival,
   setArtistMode,
   setMerchPrice,
@@ -49,6 +50,7 @@ interface Actions {
   hire: (role: StaffRole) => void
   fire: (role: StaffRole) => void
   policy: (key: keyof Policies, value: boolean) => void
+  eventChoice: (optionIndex: number) => void
   resetTo: (seed: number, year: number) => void
   importState: (raw: string) => boolean
   exportState: () => string
@@ -199,6 +201,12 @@ export const useGame = create<Store>((set, get) => ({
 
     policy: (key, value) => {
       const next = setPolicy(get().game, key, value)
+      persist(next)
+      set({ game: next })
+    },
+
+    eventChoice: (optionIndex) => {
+      const next = resolveEvent(get().game, optionIndex)
       persist(next)
       set({ game: next })
     },

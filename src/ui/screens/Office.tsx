@@ -1,5 +1,5 @@
 import { REGIONS } from '../../game/data'
-import { currentEra, currentYear } from '../../game/engine'
+import { currentEra, currentYear, rivalPressureFor } from '../../game/engine'
 import { useGame, useGameActions, useGameState } from '../store'
 import { Sparkline, Bars } from '../Charts'
 import { money, num, genreName, regionName } from '../format'
@@ -133,6 +133,29 @@ export function Office() {
                     </div>
                   </td>
                   <td className="right">{game.recognition[r.id].toFixed(1)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <section className="card">
+          <h3>Рынок и конкуренты</h3>
+          <p className="muted tiny" style={{ margin: '0 0 10px' }}>
+            Соперники отъедают до {Math.round(rivalPressureFor(game) * 100)}% продаж.
+          </p>
+          <table>
+            <tbody>
+              {(game.rivals ?? []).map((r) => (
+                <tr key={r.id}>
+                  <td>{r.name}</td>
+                  <td className="muted tiny">{genreName(r.genre)}</td>
+                  <td style={{ width: '32%' }}>
+                    <div className="bar">
+                      <i style={{ width: `${r.power}%` }} />
+                    </div>
+                  </td>
+                  <td className="right">{r.power}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,5 +1,5 @@
 import { REGIONS } from '../../game/data'
-import { currentEra } from '../../game/engine'
+import { currentEra, rivalPressureFor } from '../../game/engine'
 import { useGameActions, useGameState } from '../store'
 import { genreName, MODE_HINT, MODE_LABEL, regionName } from '../format'
 
@@ -113,6 +113,16 @@ export function Artist() {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="card">
+        <h3>Репутация</h3>
+        <div className="row wrap">
+          <span className="pill">Слава {Math.round(a.fame)}</span>
+          <span className="pill hot">Награды: {game.awards}</span>
+          <span className="pill">Смен артиста: {game.artistChanges}</span>
+          <span className="pill">Давление конкурентов: −{Math.round(rivalPressureFor(game) * 100)}% продаж</span>
         </div>
       </section>
     </div>

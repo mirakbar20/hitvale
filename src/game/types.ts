@@ -4,6 +4,28 @@ export type FormatId = 'vinyl' | 'cassette' | 'cd' | 'digital'
 export type ArtistMode = 'work' | 'focus' | 'chill'
 export type Certification = 'gold' | 'platinum' | 'diamond'
 export type StaffRole = 'promo' | 'accountant' | 'lawyer' | 'producer'
+export type ArtistEventId =
+  | 'interview'
+  | 'exhaustion'
+  | 'addiction'
+  | 'conflict'
+  | 'poach'
+  | 'lawsuit'
+  | 'award'
+
+export interface PendingEvent {
+  id: ArtistEventId
+  week: number
+}
+
+export interface RivalLabel {
+  id: string
+  name: string
+  genre: GenreId
+  homeRegion: RegionId
+  power: number
+  lastHit: number
+}
 
 export interface Policies {
   autoPromo: boolean
@@ -130,6 +152,10 @@ export interface GameState {
   lastFestivalYear: number | null
   staff: StaffMember[]
   policies: Policies
+  rivals: RivalLabel[]
+  pendingEvent: PendingEvent | null
+  awards: number
+  artistChanges: number
   recognition: Record<RegionId, number>
   log: LogEntry[]
   gameOver: boolean
