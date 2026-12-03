@@ -1,4 +1,4 @@
-import type { FormatId, GenreId, RegionId } from './types'
+import type { FormatId, GenreId, RegionId, StaffRole } from './types'
 
 export const REGIONS: Array<{ id: RegionId; name: string; market: number }> = [
   { id: 'ru', name: 'Россия и СНГ', market: 2250 },
@@ -74,3 +74,41 @@ export const MERCH_TIERS = [
 export const MERCH_RUNS = [250, 500, 1000, 2500] as const
 
 export const FESTIVAL_COST = 25000
+
+export const INCOME_TAX = 0.15
+
+export const STAFF_ROLES: Array<{
+  id: StaffRole
+  name: string
+  salary: number
+  description: string
+}> = [
+  {
+    id: 'promo',
+    name: 'Промо-менеджер',
+    salary: 400,
+    description: 'Рекламные кампании дешевле на 20%.',
+  },
+  {
+    id: 'accountant',
+    name: 'Бухгалтер',
+    salary: 300,
+    description: 'Налог на прибыль ниже на 5 п.п. (15% → 10%).',
+  },
+  {
+    id: 'lawyer',
+    name: 'Юрист',
+    salary: 350,
+    description: 'Переиздания дешевле на 30%.',
+  },
+  {
+    id: 'producer',
+    name: 'Штатный продюсер',
+    salary: 600,
+    description: 'Аванс продюсера при старте проекта не списывается.',
+  },
+]
+
+export const AUTO_PROMO_BUDGET = 2000
+export const AUTO_MERCH_MIN_STOCK = 100
+export const AUTO_MERCH_BATCH = 250

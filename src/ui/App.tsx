@@ -6,6 +6,7 @@ import { Office } from './screens/Office'
 import { Studio } from './screens/Studio'
 import { Releases } from './screens/Releases'
 import { Tour } from './screens/Tour'
+import { Staff } from './screens/Staff'
 import { Artist } from './screens/Artist'
 import { Report } from './screens/Report'
 import { Onboarding } from './components/Onboarding'
@@ -16,6 +17,7 @@ const TABS: Array<{ id: TabId; label: string; icon: string }> = [
   { id: 'project', label: 'Студия', icon: '✦' },
   { id: 'releases', label: 'Релизы', icon: '▤' },
   { id: 'tour', label: 'Тур', icon: '✈' },
+  { id: 'staff', label: 'Штат', icon: '⚑' },
   { id: 'artist', label: 'Артист', icon: '♫' },
   { id: 'report', label: 'Отчёт', icon: '≣' },
 ]
@@ -107,6 +109,7 @@ export default function GameApp() {
         {tab === 'project' && <Studio />}
         {tab === 'releases' && <Releases />}
         {tab === 'tour' && <Tour />}
+        {tab === 'staff' && <Staff />}
         {tab === 'artist' && <Artist />}
         {tab === 'report' && <Report />}
       </main>

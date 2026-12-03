@@ -1,9 +1,13 @@
 import {
+  AUTO_MERCH_BATCH,
+  AUTO_MERCH_MIN_STOCK,
+  AUTO_PROMO_BUDGET,
   BANKRUPTCY_LIMIT,
   CAMPAIGN_TIERS,
   CERT_THRESHOLDS,
   CHART_SIZE,
   FESTIVAL_COST,
+  INCOME_TAX,
   MERCH_TIERS,
   PUBLISHER_ADVANCE,
   PUBLISHER_CUT,
@@ -11,6 +15,7 @@ import {
   REGIONS,
   REISSUE_BASE_COST,
   REISSUE_COOLDOWN_WEEKS,
+  STAFF_ROLES,
   START_CASH,
   STUDIO_TIERS,
   PRODUCER_TIERS,
@@ -31,11 +36,14 @@ import type {
   GameState,
   GenreId,
   MerchLine,
+  Policies,
   Project,
   RegionId,
   Release,
   ReleaseType,
   Song,
+  StaffMember,
+  StaffRole,
   Tour,
 } from './types'
 
@@ -149,12 +157,20 @@ export function createInitialState(seed = 12345, startYear = 1950): GameState {
     lastSales: 0,
     lastCosts: 0,
     lastProfit: 0,
+    lastTax: 0,
     lastChart: null,
     history: [],
     campaigns: [],
     tour: null,
     merch: [],
     lastFestivalYear: null,
+    staff: [],
+    policies: {
+      autoPromo: false,
+      autoReissue: false,
+      autoMerch: false,
+      autoRest: false,
+    },
     nextId: 1,
   }
 }
@@ -165,6 +181,11 @@ export function normalizeState(state: GameState): GameState {
   if (state.tour === undefined) state.tour = null
   if (!Array.isArray(state.merch)) state.merch = []
   if (state.lastFestivalYear === undefined) state.lastFestivalYear = null
+  if (!Array.isArray(state.staff)) state.staff = []
+  if (!state.policies) {
+    state.policies = { autoPromo: false, autoReissue: false, autoMerch: false, autoRest: false }
+  }
+  if (typeof state.lastTax !== 'number') state.lastTax = 0
   for (const rel of state.releases ?? []) {
     if (!rel.distribution) rel.distribution = 'own'
     if (typeof rel.reissues !== 'number') rel.reissues = 0
@@ -186,6 +207,27 @@ function pushLog(state: GameState, text: string, kind: 'info' | 'money' | 'event
   if (state.log.length > 60) state.log.pop()
 }
 
+export function hasStaff(state: GameState, role: StaffRole): boolean {
+  return state.staff.some((s) => s.role === role)
+}
+
+export function staffSalary(state: GameState): number {
+  return state.staff.reduce(
+    (sum, s) => sum + (STAFF_ROLES.find((r) => r.id === s.role)?.salary ?? 0),
+    0,
+  )
+}
+
+export function campaignCost(state: GameState, tierIndex: number): number {
+  const tier = CAMPAIGN_TIERS[tierIndex]
+  if (!tier) return 0
+  return Math.round(tier.budget * (hasStaff(state, 'promo') ? 0.8 : 1))
+}
+
+export function taxRate(state: GameState): number {
+  return hasStaff(state, 'accountant') ? INCOME_TAX - 0.05 : INCOME_TAX
+}
+
 export function startProject(
   state: GameState,
   title: string,
@@ -204,11 +246,13 @@ export function startProject(
     producerTier,
     done: false,
   }
-  const producerCost = PRODUCER_TIERS[producerTier].cost
+  const producerCost = hasStaff(next, 'producer') ? 0 : PRODUCER_TIERS[producerTier].cost
   next.cash -= producerCost
   pushLog(
     next,
-    `Начат проект «${title}» (${targetSongs} песен). Аванс продюсеру: $${producerCost}.`,
+    producerCost > 0
+      ? `Начат проект «${title}» (${targetSongs} песен). Аванс продюсеру: $${producerCost}.`
+      : `Начат проект «${title}» (${targetSongs} песен). Штатный продюсер работает без аванса.`,
     'money',
   )
   return next
@@ -426,12 +470,17 @@ export function marketWeek(state: GameState): GameState {
   const catalogCost = next.releases.filter((r) => r.weeksOnMarket > 1).length * 40
   next.lastChart = bestChart < 999 ? bestChart : null
 
-  costs += WEEKLY_SALARY + catalogCost
+  costs += WEEKLY_SALARY + catalogCost + staffSalary(next)
+
+  const preTax = sales - costs
+  const tax = preTax > 0 ? Math.round(preTax * taxRate(next)) : 0
+  costs += tax
   next.cash += sales - costs
   next.rngState = rng
   next.lastSales = Math.round(sales)
   next.lastCosts = Math.round(costs)
   next.lastProfit = Math.round(sales - costs)
+  next.lastTax = tax
 
   const avgRecognition =
     REGIONS.reduce((a, r) => a + next.recognition[r.id], 0) / REGIONS.length
@@ -490,6 +539,7 @@ export function artistWeek(state: GameState): GameState {
 function endWeek(state: GameState): GameState {
   let next = marketWeek(state)
   next = artistWeek(next)
+  next = applyPolicies(next)
   next.week += 1
   return next
 }
@@ -508,7 +558,8 @@ export function setArtistMode(state: GameState, mode: 'work' | 'focus' | 'chill'
 export function startCampaign(state: GameState, region: RegionId, tierIndex: number): GameState {
   const tier = CAMPAIGN_TIERS[tierIndex]
   if (!tier) return state
-  if (state.cash < tier.budget) return state
+  const price = campaignCost(state, tierIndex)
+  if (state.cash < price) return state
   const next: GameState = structuredClone(state)
   const campaign: Campaign = {
     id: takeId(next, 'campaign'),
@@ -517,10 +568,10 @@ export function startCampaign(state: GameState, region: RegionId, tierIndex: num
     boost: tier.boost,
   }
   next.campaigns.push(campaign)
-  next.cash -= tier.budget
-  next.lastCosts += tier.budget
+  next.cash -= price
+  next.lastCosts += price
   const regionName = REGIONS.find((r) => r.id === region)?.name ?? region
-  pushLog(next, `Промо «${tier.name}» в регионе ${regionName}: −$${tier.budget}.`, 'money')
+  pushLog(next, `Промо «${tier.name}» в регионе ${regionName}: −$${price}.`, 'money')
   return next
 }
 
@@ -532,7 +583,8 @@ export function reissueRelease(state: GameState, releaseId: string): GameState {
   if (rel.reissues >= 2) return state
   const era = currentEra(state)
   if (!formatAvailable(era, rel.format)) return state
-  const cost = REISSUE_BASE_COST * (rel.reissues + 1) * 2
+  const baseCost = REISSUE_BASE_COST * (rel.reissues + 1) * 2
+  const cost = Math.round(baseCost * (hasStaff(state, 'lawyer') ? 0.7 : 1))
   if (state.cash < cost) return state
 
   const next: GameState = structuredClone(state)
@@ -702,6 +754,90 @@ export function runFestival(state: GameState): GameState {
 
 export function restart(seed = Date.now() % 100000, startYear = 1950): GameState {
   return createInitialState(seed, startYear)
+}
+
+export function hireStaff(state: GameState, role: StaffRole): GameState {
+  const def = STAFF_ROLES.find((r) => r.id === role)
+  if (!def) return state
+  if (hasStaff(state, role)) return state
+  const next: GameState = structuredClone(state)
+  const member: StaffMember = { role, hiredWeek: next.week }
+  next.staff.push(member)
+  pushLog(next, `Нанят ${def.name.toLowerCase()}: −$${def.salary} в неделю.`, 'money')
+  return next
+}
+
+export function fireStaff(state: GameState, role: StaffRole): GameState {
+  const def = STAFF_ROLES.find((r) => r.id === role)
+  if (!def || !hasStaff(state, role)) return state
+  const next: GameState = structuredClone(state)
+  next.staff = next.staff.filter((s) => s.role !== role)
+  pushLog(next, `${def.name} уволен.`, 'event')
+  return next
+}
+
+export function setPolicy(state: GameState, key: keyof Policies, value: boolean): GameState {
+  if (!(key in state.policies)) return state
+  const next: GameState = structuredClone(state)
+  next.policies[key] = value
+  return next
+}
+
+function bestPromoRegion(state: GameState): RegionId {
+  return state.recognition
+    ? (REGIONS.reduce(
+        (best, r) => (state.recognition[r.id] > state.recognition[best.id] ? r : best),
+        REGIONS[0],
+      ).id as RegionId)
+    : 'ru'
+}
+
+export function applyPolicies(state: GameState): GameState {
+  let next = state
+  const p = next.policies
+  if (!p) return next
+
+  if (p.autoRest) {
+    if (next.artist.stats.stress > 70 && next.artist.mode !== 'chill') {
+      next = setArtistMode(next, 'chill')
+      pushLog(next, 'Автополитика: артист отправлен на отдых.', 'event')
+    } else if (next.artist.stats.stress < 25 && next.artist.mode === 'chill') {
+      next = setArtistMode(next, 'work')
+      pushLog(next, 'Автополитика: артист вернулся к работе.', 'event')
+    }
+  }
+
+  if (p.autoReissue) {
+    for (const rel of [...next.releases]) {
+      const updated = reissueRelease(next, rel.id)
+      if (updated !== next) {
+        next = updated
+        pushLog(next, 'Автополитика: переиздание запущено.', 'event')
+      }
+    }
+  }
+
+  if (p.autoMerch) {
+    const totalStock = next.merch.reduce((a, m) => a + m.stock, 0)
+    if (next.merch.length === 0) {
+      if (next.cash > 5000 && next.recognition[next.artist.homeRegion] > 5) {
+        next = orderMerch(next, 0, AUTO_MERCH_BATCH)
+      }
+    } else if (totalStock < AUTO_MERCH_MIN_STOCK && next.cash > 5000) {
+      next = orderMerch(next, 0, AUTO_MERCH_BATCH)
+    }
+  }
+
+  if (p.autoPromo && next.campaigns.length === 0 && next.cash > AUTO_PROMO_BUDGET * 6) {
+    const region = bestPromoRegion(next)
+    const updated = startCampaign(next, region, 0)
+    if (updated !== next) {
+      next = updated
+      pushLog(next, 'Автополитика: запущена локальная промо-кампания.', 'event')
+    }
+  }
+
+  return next
 }
 
 export function availableFormats(state: GameState): FormatId[] {

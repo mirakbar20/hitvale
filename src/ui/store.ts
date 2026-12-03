@@ -3,6 +3,8 @@ import {
   advanceWeek,
   cancelTour,
   createInitialState,
+  fireStaff,
+  hireStaff,
   normalizeState,
   orderMerch,
   reissueRelease,
@@ -10,17 +12,26 @@ import {
   runFestival,
   setArtistMode,
   setMerchPrice,
+  setPolicy,
   startCampaign,
   startProject,
   startTour,
   workWeek,
 } from '../game/engine'
-import type { Distribution, FormatId, GameState, RegionId, ReleaseType } from '../game/types'
+import type {
+  Distribution,
+  FormatId,
+  GameState,
+  Policies,
+  RegionId,
+  ReleaseType,
+  StaffRole,
+} from '../game/types'
 
-const SAVE_KEY = 'hitvale-save-v2'
-const LEGACY_KEYS = ['hitvale-save-v1', 'label-rush-save-v1']
+const SAVE_KEY = 'hitvale-save-v3'
+const LEGACY_KEYS = ['hitvale-save-v2', 'hitvale-save-v1', 'label-rush-save-v1']
 
-export type TabId = 'office' | 'artist' | 'project' | 'releases' | 'tour' | 'report'
+export type TabId = 'office' | 'artist' | 'project' | 'releases' | 'tour' | 'staff' | 'report'
 
 interface Actions {
   advance: () => void
@@ -35,6 +46,9 @@ interface Actions {
   merch: (tierIndex: number, quantity: number) => void
   setMerchPrice: (id: string, price: number) => void
   festival: () => void
+  hire: (role: StaffRole) => void
+  fire: (role: StaffRole) => void
+  policy: (key: keyof Policies, value: boolean) => void
   resetTo: (seed: number, year: number) => void
   importState: (raw: string) => boolean
   exportState: () => string
@@ -167,6 +181,24 @@ export const useGame = create<Store>((set, get) => ({
 
     festival: () => {
       const next = runFestival(get().game)
+      persist(next)
+      set({ game: next })
+    },
+
+    hire: (role) => {
+      const next = hireStaff(get().game, role)
+      persist(next)
+      set({ game: next })
+    },
+
+    fire: (role) => {
+      const next = fireStaff(get().game, role)
+      persist(next)
+      set({ game: next })
+    },
+
+    policy: (key, value) => {
+      const next = setPolicy(get().game, key, value)
       persist(next)
       set({ game: next })
     },

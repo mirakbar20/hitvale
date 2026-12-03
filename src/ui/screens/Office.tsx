@@ -54,6 +54,9 @@ export function Office() {
           <span className="muted tiny">
             продажи {money(game.lastSales)} · расходы {money(game.lastCosts)}
           </span>
+          {game.lastTax > 0 && (
+            <span className="muted tiny">в т.ч. налог {money(game.lastTax)}</span>
+          )}
         </div>
         <div className="kpi card">
           <small>Позиция в чарте</small>

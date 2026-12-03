@@ -3,6 +3,19 @@ export type GenreId = 'rock' | 'pop' | 'electronic' | 'hiphop' | 'folk'
 export type FormatId = 'vinyl' | 'cassette' | 'cd' | 'digital'
 export type ArtistMode = 'work' | 'focus' | 'chill'
 export type Certification = 'gold' | 'platinum' | 'diamond'
+export type StaffRole = 'promo' | 'accountant' | 'lawyer' | 'producer'
+
+export interface Policies {
+  autoPromo: boolean
+  autoReissue: boolean
+  autoMerch: boolean
+  autoRest: boolean
+}
+
+export interface StaffMember {
+  role: StaffRole
+  hiredWeek: number
+}
 
 export interface ArtistStats {
   songwriting: number
@@ -115,12 +128,15 @@ export interface GameState {
   tour: Tour | null
   merch: MerchLine[]
   lastFestivalYear: number | null
+  staff: StaffMember[]
+  policies: Policies
   recognition: Record<RegionId, number>
   log: LogEntry[]
   gameOver: boolean
   lastSales: number
   lastCosts: number
   lastProfit: number
+  lastTax: number
   lastChart: number | null
   history: WeekPoint[]
   nextId: number
