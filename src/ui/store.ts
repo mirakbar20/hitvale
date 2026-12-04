@@ -26,16 +26,19 @@ import type {
   FormatId,
   GameState,
   GenreId,
+  PlayerProfile,
   Policies,
   RegionId,
   ReleaseType,
   StaffRole,
 } from '../game/types'
 
-const SAVE_KEY = 'hitvale-save-v3'
-const LEGACY_KEYS = ['hitvale-save-v2', 'hitvale-save-v1', 'label-rush-save-v1']
+const SAVE_KEY = 'hitvale-save-v4'
+const LEGACY_KEYS = ['hitvale-save-v3', 'hitvale-save-v2', 'hitvale-save-v1', 'label-rush-save-v1']
+const SCREEN_KEY = 'hitvale-screen'
 
 export type TabId = 'office' | 'artist' | 'project' | 'releases' | 'tour' | 'staff' | 'report'
+export type ScreenId = 'menu' | 'game'
 
 interface Actions {
   advance: () => void
@@ -55,6 +58,14 @@ interface Actions {
   policy: (key: keyof Policies, value: boolean) => void
   eventChoice: (optionIndex: number) => void
   editArtist: (name: string, genre: GenreId, homeRegion: RegionId) => void
+  newGame: (
+    seed: number,
+    year: number,
+    difficulty: DifficultyId,
+    profile?: Partial<PlayerProfile>,
+  ) => void
+  continueGame: () => void
+  toMenu: () => void
   resetTo: (seed: number, year: number, difficulty?: DifficultyId) => void
   importState: (raw: string) => boolean
   exportState: () => string
@@ -62,6 +73,8 @@ interface Actions {
 
 interface Store {
   game: GameState
+  screen: ScreenId
+  hasSave: boolean
   tab: TabId
   onboardingStep: number
   setTab: (tab: TabId) => void
@@ -70,20 +83,36 @@ interface Store {
   actions: Actions
 }
 
-function loadInitial(): GameState {
+function loadInitial(): { game: GameState; hasSave: boolean } {
   try {
     const raw =
       localStorage.getItem(SAVE_KEY) ?? LEGACY_KEYS.map((k) => localStorage.getItem(k)).find(Boolean)
     if (raw) {
       const parsed = JSON.parse(raw) as GameState
       if (parsed && typeof parsed.week === 'number' && parsed.artist) {
-        return normalizeState(parsed)
+        return { game: normalizeState(parsed), hasSave: true }
       }
     }
   } catch {
     /* ignore corrupt save */
   }
-  return createInitialState(12345, 1950)
+  return { game: createInitialState(12345, 1950), hasSave: false }
+}
+
+function initialScreen(): ScreenId {
+  try {
+    return sessionStorage.getItem(SCREEN_KEY) === 'game' ? 'game' : 'menu'
+  } catch {
+    return 'menu'
+  }
+}
+
+function persistScreen(screen: ScreenId): void {
+  try {
+    sessionStorage.setItem(SCREEN_KEY, screen)
+  } catch {
+    /* ignore */
+  }
 }
 
 function persist(game: GameState): void {
@@ -94,8 +123,12 @@ function persist(game: GameState): void {
   }
 }
 
+const initial = loadInitial()
+
 export const useGame = create<Store>((set, get) => ({
-  game: loadInitial(),
+  game: initial.game,
+  screen: initialScreen(),
+  hasSave: initial.hasSave,
   tab: 'office',
   onboardingStep: (() => {
     try {
@@ -221,10 +254,28 @@ export const useGame = create<Store>((set, get) => ({
       set({ game: next })
     },
 
+    newGame: (seed, year, difficulty, profile) => {
+      const next = createInitialState(seed, year, difficulty, profile)
+      persist(next)
+      persistScreen('game')
+      set({ game: next, screen: 'game', hasSave: true, tab: 'office' })
+    },
+
+    continueGame: () => {
+      persistScreen('game')
+      set({ screen: 'game', tab: 'office' })
+    },
+
+    toMenu: () => {
+      persistScreen('menu')
+      set({ screen: 'menu' })
+    },
+
     resetTo: (seed, year, difficulty = 'normal') => {
       const next = createInitialState(seed, year, difficulty)
       persist(next)
-      set({ game: next, tab: 'office' })
+      persistScreen('game')
+      set({ game: next, screen: 'game', hasSave: true, tab: 'office' })
     },
 
     importState: (raw) => {
@@ -232,7 +283,8 @@ export const useGame = create<Store>((set, get) => ({
         const parsed = JSON.parse(raw) as GameState
         if (!parsed || typeof parsed.week !== 'number' || !parsed.artist) return false
         persist(normalizeState(parsed))
-        set({ game: normalizeState(parsed), tab: 'office' })
+        persistScreen('game')
+        set({ game: normalizeState(parsed), screen: 'game', hasSave: true, tab: 'office' })
         return true
       } catch {
         return false

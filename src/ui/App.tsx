@@ -9,6 +9,7 @@ import { Tour } from './screens/Tour'
 import { Staff } from './screens/Staff'
 import { Artist } from './screens/Artist'
 import { Report } from './screens/Report'
+import { MainMenu } from './screens/MainMenu'
 import { Onboarding } from './components/Onboarding'
 import { EventModal } from './components/EventModal'
 import { AchievementToast } from './components/AchievementToast'
@@ -31,6 +32,7 @@ const NARROW_MQ = '(max-width: 720px)'
 
 export default function GameApp() {
   const game = useGameState()
+  const screen = useGame((s) => s.screen)
   const tab = useGame((s) => s.tab)
   const setTab = useGame((s) => s.setTab)
   const actions = useGameActions()
@@ -50,6 +52,8 @@ export default function GameApp() {
   const era = currentEra(game)
   const year = currentYear(game)
 
+  if (screen === 'menu') return <MainMenu />
+
   if (game.gameOver) {
     const sold = game.releases.reduce((a, r) => a + r.totalSold, 0)
     return (
@@ -61,8 +65,8 @@ export default function GameApp() {
           <p className="muted tiny">
             {t('app.gameOverStats', { releases: game.releases.length, sold })}
           </p>
-          <button className="primary" onClick={() => actions.resetTo(Date.now() % 100000, 1950)}>
-            {t('app.newGame')}
+          <button className="primary" onClick={actions.toMenu}>
+            {t('menu.newGame')}
           </button>
         </div>
         <Onboarding />
@@ -74,10 +78,20 @@ export default function GameApp() {
     <div className={`app ${narrow ? 'narrow' : ''}`}>
       <header className="topbar">
         <div className="brand">
-          <strong>HITVALE</strong>
-          <span>
-            {t(`era.${era.id}.short`)} · {year}
-          </span>
+          <button
+            className="ghost menu-btn"
+            onClick={actions.toMenu}
+            aria-label={t('menu.backToMenu')}
+            title={t('menu.backToMenu')}
+          >
+            ≡
+          </button>
+          <div className="brand-text">
+            <strong>HITVALE</strong>
+            <span>
+              {t(`era.${era.id}.short`)} · {year}
+            </span>
+          </div>
         </div>
 
         {!narrow && (

@@ -1,8 +1,16 @@
-import { chromium, type Browser } from 'playwright'
+import { chromium, type Browser, type Page } from 'playwright'
 import { mkdirSync } from 'node:fs'
 
 const URL = 'http://localhost:4173/'
 const OUT = 'qa'
+
+async function enterGame(page: Page) {
+  if (await page.locator('#menu-new').count()) {
+    await page.locator('#menu-new').click()
+    await page.locator('#newgame-quick').click()
+    await page.waitForTimeout(350)
+  }
+}
 
 async function main() {
   mkdirSync(OUT, { recursive: true })
@@ -24,7 +32,9 @@ async function main() {
       localStorage.setItem('hitvale-onboarded', '1')
     })
     await page.goto(URL)
-    await page.waitForTimeout(400)
+    await page.waitForTimeout(200)
+    await enterGame(page)
+    await page.waitForTimeout(300)
 
     const bodyText = await page.locator('body').innerText()
     if (locale === 'ru' && !bodyText.includes('Кэш') && !bodyText.includes('Неделя')) {
@@ -76,6 +86,7 @@ async function main() {
   await page.addInitScript(() => localStorage.setItem('hitvale-onboarded', '1'))
   await page.goto(URL)
   await page.waitForTimeout(300)
+  await enterGame(page)
   const before = await page.locator('.topbar').innerText()
   await page.locator('.lang-btn').first().click()
   await page.waitForTimeout(250)
@@ -89,6 +100,7 @@ async function main() {
   const onbPage = await onb.newPage()
   await onbPage.goto(URL)
   await onbPage.waitForTimeout(300)
+  await enterGame(onbPage)
   const why = onbPage.locator('.onb-why summary')
   if (!(await why.count())) failures.push('onboarding "why" block missing')
   else {

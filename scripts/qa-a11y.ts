@@ -1,11 +1,42 @@
 import { chromium } from 'playwright'
 import AxeBuilder from '@axe-core/playwright'
 
-const URL = process.env.QA_URL ?? 'http://localhost:4173/hitvale/'
+const URL = process.env.QA_URL ?? 'http://localhost:4173/'
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']
 const browser = await chromium.launch()
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+const ctx = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  deviceScaleFactor: 2,
+})
 const page = await ctx.newPage()
+
+async function audit(label: string, width: number) {
+  await page.setViewportSize({ width, height: 900 })
+  await page.waitForTimeout(250)
+  const results = await new AxeBuilder({ page }).withTags(TAGS).analyze()
+  const v = results.violations
+  console.log(`\n=== axe ${label} @ ${width}px: ${v.length} violations ===`)
+  for (const viol of v) {
+    console.log(`[${viol.impact}] ${viol.id}: ${viol.help} (${viol.nodes.length} nodes)`)
+    for (const n of viol.nodes.slice(0, 3))
+      console.log('   ', n.target.join(' '), '—', n.failureSummary?.split('\n')[1]?.trim())
+  }
+}
+
 await page.goto(URL, { waitUntil: 'networkidle' })
+await page.waitForTimeout(300)
+await audit('menu', 390)
+await page.setViewportSize({ width: 390, height: 844 })
+await page.locator('#menu-new').click()
+await page.waitForTimeout(300)
+await audit('new-game', 390)
+await page.screenshot({ path: 'qa/a11y-newgame-390.png', fullPage: true })
+
+await page.setViewportSize({ width: 390, height: 844 })
+await page.locator('#newgame-quick').click()
+await page.waitForTimeout(400)
 await page.evaluate(() => localStorage.setItem('hitvale-onboarded', '1'))
 await page.reload({ waitUntil: 'networkidle' })
 
@@ -21,15 +52,7 @@ await tabs[0].click()
 await page.waitForTimeout(200)
 
 for (const width of [390, 768]) {
-  await page.setViewportSize({ width, height: 900 })
-  await page.waitForTimeout(200)
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
-  const v = results.violations
-  console.log(`\n=== axe @ ${width}px: ${v.length} violations ===`)
-  for (const viol of v) {
-    console.log(`[${viol.impact}] ${viol.id}: ${viol.help} (${viol.nodes.length} nodes)`)
-    for (const n of viol.nodes.slice(0, 3)) console.log('   ', n.target.join(' '), '—', n.failureSummary?.split('\n')[1]?.trim())
-  }
+  await audit('game', width)
 }
 
 await browser.close()

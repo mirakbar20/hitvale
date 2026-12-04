@@ -5,6 +5,16 @@ export type ArtistMode = 'work' | 'focus' | 'chill'
 export type Certification = 'gold' | 'platinum' | 'diamond'
 export type StaffRole = 'promo' | 'accountant' | 'lawyer' | 'producer'
 export type DifficultyId = 'easy' | 'normal' | 'hard' | 'sandbox'
+export type AgeBracketId = 'teen' | 'rising' | 'star' | 'veteran' | 'legend'
+export type BackgroundId = 'punk' | 'pop' | 'folk' | 'dj' | 'heir' | 'choir' | 'street'
+
+export interface PlayerProfile {
+  name: string
+  stageName: string
+  age: number
+  backgroundId: BackgroundId
+}
+
 export type ArtistEventId =
   | 'interview'
   | 'exhaustion'
@@ -157,6 +167,7 @@ export interface GameState {
   week: number
   startYear: number
   difficulty: DifficultyId
+  player: PlayerProfile
   cash: number
   artist: Artist
   project: Project | null

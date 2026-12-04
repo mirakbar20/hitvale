@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 
-const URL = process.env.QA_URL ?? 'http://localhost:4173/hitvale/'
+const URL = process.env.QA_URL ?? 'http://localhost:4173/'
 
 const DEVICES = [
   { name: 'iPhoneSE-320', width: 320, height: 568, mobile: true },
@@ -32,6 +32,11 @@ for (const device of DEVICES) {
   page.on('pageerror', (e) => errors.push(String(e)))
 
   await page.goto(URL, { waitUntil: 'networkidle' })
+  if (await page.locator('#menu-new').count()) {
+    await page.locator('#menu-new').click()
+    await page.locator('#newgame-quick').click()
+    await page.waitForTimeout(300)
+  }
   await page.evaluate(() => localStorage.setItem('hitvale-onboarded', '1'))
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForTimeout(300)

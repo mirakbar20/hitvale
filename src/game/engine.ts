@@ -29,6 +29,7 @@ import { eraForYear, formatAvailable, type Era } from './eras'
 import { ARTIST_EVENTS, RIVAL_NAMES, rivalPressure } from './events'
 import { newAchievements } from './achievements'
 import { FLAVOR_EVENTS_RU } from '../i18n/flavor'
+import { applyProfile, artistAge as ageFromProfile, defaultProfile, normalizeProfile } from './player'
 import { pick, randInt, randRange } from './rng'
 import type {
   Artist,
@@ -42,6 +43,7 @@ import type {
   GenreId,
   MerchLine,
   Policies,
+  PlayerProfile,
   Project,
   RegionId,
   Release,
@@ -252,10 +254,13 @@ export function createInitialState(
   seed = 12345,
   startYear = 1950,
   difficulty: DifficultyId = 'normal',
+  profile?: Partial<PlayerProfile>,
 ): GameState {
   let rng = seed
-  const [artist, r1] = createArtist(seed)
+  const [baseArtist, r1] = createArtist(seed)
   rng = r1
+  const player = normalizeProfile(profile, baseArtist)
+  const artist = applyProfile(baseArtist, player)
   const [rivals, r2] = createRivals(rng)
   rng = r2
   const name = artist.name
@@ -271,6 +276,7 @@ export function createInitialState(
     week: 1,
     startYear,
     difficulty: diff.id,
+    player,
     cash: diff.startCash,
     artist,
     project: null,
@@ -313,6 +319,7 @@ export function createInitialState(
 }
 
 export function normalizeState(state: GameState): GameState {
+  if (!state.player) state.player = defaultProfile(state.artist)
   if (!Array.isArray(state.history)) state.history = []
   if (!Array.isArray(state.campaigns)) state.campaigns = []
   if (state.tour === undefined) state.tour = null
@@ -342,6 +349,10 @@ export function normalizeState(state: GameState): GameState {
 
 export function currentYear(state: GameState): number {
   return state.startYear + Math.floor((state.week - 1) / 52)
+}
+
+export function currentAge(state: GameState): number {
+  return ageFromProfile(state.player?.age ?? 24, state.startYear, currentYear(state))
 }
 
 export function currentEra(state: GameState): Era {

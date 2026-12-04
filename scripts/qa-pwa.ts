@@ -10,6 +10,11 @@ async function main() {
   const page = await ctx.newPage()
   await page.goto(BASE)
   await page.waitForTimeout(400)
+  if (await page.locator('#menu-new').count()) {
+    await page.locator('#menu-new').click()
+    await page.locator('#newgame-quick').click()
+    await page.waitForTimeout(300)
+  }
 
   const manifestHref = await page.getAttribute('link[rel="manifest"]', 'href')
   if (!manifestHref) failures.push('manifest link missing')

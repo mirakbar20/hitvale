@@ -35,6 +35,18 @@ if (manifestOk !== 'ok') failures.push(`manifest: ${manifestOk}`)
 const text = await page.locator('body').innerText()
 if (!/hitvale/i.test(text)) failures.push('app did not render')
 
+if (!(await page.locator('#menu-new').count())) {
+  failures.push('main menu missing on live site')
+} else {
+  await page.screenshot({ path: 'qa/live-menu.png', fullPage: false })
+  await page.locator('#menu-new').click()
+  await page.waitForTimeout(300)
+  if (!(await page.locator('.age-card').count())) failures.push('new game wizard missing on live site')
+  await page.locator('#newgame-quick').click()
+  await page.waitForTimeout(600)
+  if (!(await page.locator('.topbar').count())) failures.push('quick start did not enter the game on live site')
+}
+
 await page.screenshot({ path: 'qa/m9-live.png', fullPage: false })
 await ctx.close()
 await browser.close()
