@@ -8,7 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "sim": "tsx scripts/sim.ts"
+    "sim": "tsx scripts/sim.ts",
+    "batch": "tsx scripts/batch.ts",
+    "qa:responsive": "tsx scripts/qa-responsive.ts",
+    "qa:a11y": "tsx scripts/qa-a11y.ts"
   },
   "dependencies": {
     "react": "^19.1.0",
@@ -16,9 +19,11 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",
+    "playwright": "^1.65.2",
     "tsx": "^4.23.15",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
