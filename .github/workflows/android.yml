@@ -1,0 +1,62 @@
+name: Android build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'src-tauri/**'
+      - 'src/**'
+      - 'package.json'
+      - '.github/workflows/android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          sdkmanager "ndk;27.0.12077973" > /dev/null || sdkmanager "ndk;26.3.11579264" > /dev/null
+          echo "NDK_HOME=$(ls -d $ANDROID_HOME/ndk/* | head -1)" >> $GITHUB_ENV
+
+      - run: npm ci
+
+      - name: Init Android project
+        run: npx tauri android init --ci
+
+      - name: Build APK and AAB
+        run: npx tauri android build --apk --aab
+        env:
+          CI: true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hitvale-android
+          path: |
+            src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+            src-tauri/gen/android/app/build/outputs/bundle/**/*.aab
+          if-no-files-found: error
