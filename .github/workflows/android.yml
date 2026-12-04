@@ -35,13 +35,21 @@ jobs:
           java-version: 17
 
       - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: false
 
       - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses > /dev/null
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
-          sdkmanager "ndk;27.0.12077973" > /dev/null || sdkmanager "ndk;26.3.11579264" > /dev/null
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -1)"
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          "$SDKMANAGER" "ndk;27.0.12077973" > /dev/null || "$SDKMANAGER" "ndk;26.3.11579264" > /dev/null
           echo "NDK_HOME=$(ls -d $ANDROID_HOME/ndk/* | head -1)" >> $GITHUB_ENV
+          echo "SDKMANAGER=$SDKMANAGER" >> $GITHUB_ENV
 
       - run: npm ci
 
