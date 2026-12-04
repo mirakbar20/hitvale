@@ -29,6 +29,7 @@ Android/Chrome — кнопка «Установить» в игре или ме
 - `docs/CD_MARKET_ANALYSIS.md` — разбор механик CD Market.
 - `docs/NAME.md` — проверка названия HITVALE в сторах и домене.
 - `docs/RELEASE.md` — выпуск: PWA, подпись Android, Play Console, App Store, Steam.
+- `docs/KARKAZ_UPDATE_PLAN.md` — исследование жанра и план обновления «Карказ: Большая сцена».
 - `PLAN.md` — архитектура, формулы, роадмап M0–M9.
 
 ## Структура
