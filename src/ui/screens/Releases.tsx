@@ -1,20 +1,22 @@
 import { useState } from 'react'
-import { REISSUE_COOLDOWN_WEEKS, CAMPAIGN_TIERS, FORMATS, REGIONS } from '../../game/data'
+import { REISSUE_COOLDOWN_WEEKS, CAMPAIGN_TIERS, REGIONS } from '../../game/data'
 import type { RegionId } from '../../game/types'
 import { useGameActions, useGameState } from '../store'
-import { CERT_LABEL, money, num } from '../format'
+import { certLabel, money, num, regionName } from '../format'
+import { useT } from '../useLocale'
 
 export function Releases() {
   const game = useGameState()
   const actions = useGameActions()
+  const t = useT()
   const [region, setRegion] = useState<RegionId>('ru')
   const [tier, setTier] = useState(1)
 
   if (game.releases.length === 0) {
     return (
       <section className="card empty">
-        <h1>Релизов пока нет</h1>
-        <p className="muted">Запишите проект в студии и выпустите первый сингл или альбом.</p>
+        <h1>{t('releases.emptyTitle')}</h1>
+        <p className="muted">{t('releases.emptyText')}</p>
       </section>
     )
   }
@@ -25,37 +27,43 @@ export function Releases() {
   return (
     <div className="stack-lg">
       <section className="hero card">
-        <div className="eyebrow">Каталог</div>
-        <h1>Релизы</h1>
+        <div className="eyebrow">{t('releases.eyebrow')}</div>
+        <h1>{t('releases.title')}</h1>
         <p className="muted">
-          {game.releases.length} релизов · {num(totalSold)} копий продано всего
+          {t('releases.summary', { count: game.releases.length, sold: num(totalSold) })}
         </p>
       </section>
 
       <section className="card">
-        <h3>Промо-кампания</h3>
+        <h3>{t('releases.campaign')}</h3>
         {activeCampaigns.length > 0 && (
           <div className="row wrap" style={{ marginBottom: 12 }}>
             {activeCampaigns.map((c) => (
               <span className="pill hot" key={c.id}>
-                {REGIONS.find((r) => r.id === c.region)?.name}: +{Math.round(c.boost * 100)}% ·{' '}
-                {c.weeksLeft} нед.
+                {t('releases.campaignPill', {
+                  region: `@region.${c.region}`,
+                  boost: Math.round(c.boost * 100),
+                  weeks: c.weeksLeft,
+                })}
               </span>
             ))}
           </div>
         )}
         <div className="stack">
           <div className="choice-grid">
-            {CAMPAIGN_TIERS.map((t, i) => (
+            {CAMPAIGN_TIERS.map((campaignTier, i) => (
               <button
-                key={t.name}
+                key={campaignTier.name}
                 className={`choice ${tier === i ? 'active' : ''}`}
                 onClick={() => setTier(i)}
               >
-                <b>{t.name}</b>
-                <small>+{Math.round(t.boost * 100)}% продаж</small>
+                <b>{t(`campaign.${i}.name`)}</b>
+                <small>{t('campaign.boost', { boost: Math.round(campaignTier.boost * 100) })}</small>
                 <small>
-                  {money(t.budget)} · {t.weeks} нед.
+                  {t('campaign.duration', {
+                    cost: money(campaignTier.budget),
+                    weeks: campaignTier.weeks,
+                  })}
                 </small>
               </button>
             ))}
@@ -68,7 +76,7 @@ export function Releases() {
                   className={region === r.id ? 'active' : ''}
                   onClick={() => setRegion(r.id)}
                 >
-                  {r.name}
+                  {regionName(r.id)}
                 </button>
               ))}
             </div>
@@ -77,14 +85,13 @@ export function Releases() {
               disabled={game.cash < CAMPAIGN_TIERS[tier].budget}
               onClick={() => actions.campaign(region, tier)}
             >
-              Запустить за {money(CAMPAIGN_TIERS[tier].budget)}
+              {t('releases.launchFor', { cost: money(CAMPAIGN_TIERS[tier].budget) })}
             </button>
           </div>
         </div>
       </section>
 
       {game.releases.map((rel) => {
-        const format = FORMATS.find((f) => f.id === rel.format)
         const top = REGIONS.reduce(
           (best, r) => (rel.unitsByRegion[r.id] > rel.unitsByRegion[best.id] ? r : best),
           REGIONS[0],
@@ -101,53 +108,71 @@ export function Releases() {
               <div>
                 <h3 style={{ marginBottom: 2 }}>{rel.title}</h3>
                 <span className="muted tiny">
-                  {rel.type === 'album' ? 'Альбом' : 'Сингл'} · {format?.name} ·{' '}
-                  {money(rel.price)} · {rel.quality.toFixed(1)}★ ·{' '}
-                  {rel.distribution === 'publisher' ? 'издатель' : 'своими силами'}
+                  {t('releases.meta', {
+                    type: t(rel.type === 'album' ? 'releases.album' : 'releases.single'),
+                    format: `@format.${rel.format}`,
+                    price: money(rel.price),
+                    quality: rel.quality.toFixed(1),
+                    distribution: t(
+                      rel.distribution === 'publisher' ? 'releases.publisher' : 'releases.own',
+                    ),
+                  })}
                 </span>
               </div>
               <div className="row">
-                {rel.certification && <span className="pill good">{CERT_LABEL[rel.certification]}</span>}
-                <span className="pill">{rel.weeksOnMarket} нед. в продаже</span>
-                {rel.chartPeak < 999 && <span className="pill hot">пик #{rel.chartPeak}</span>}
-                {rel.reissues > 0 && <span className="pill">переизданий: {rel.reissues}</span>}
+                {rel.certification && (
+                  <span className="pill good">{certLabel(rel.certification)}</span>
+                )}
+                <span className="pill">
+                  {t('releases.weeksOnSale', { weeks: rel.weeksOnMarket })}
+                </span>
+                {rel.chartPeak < 999 && (
+                  <span className="pill hot">{t('releases.peak', { peak: rel.chartPeak })}</span>
+                )}
+                {rel.reissues > 0 && (
+                  <span className="pill">
+                    {t('releases.reissues', { count: rel.reissues })}
+                  </span>
+                )}
               </div>
             </div>
 
             <div className="release-stats">
               <div>
-                <small>Продано всего</small>
+                <small>{t('releases.soldTotal')}</small>
                 <b>{num(rel.totalSold)}</b>
               </div>
               <div>
-                <small>Последняя неделя</small>
+                <small>{t('releases.lastWeek')}</small>
                 <b>{num(rel.lastWeekSold)}</b>
               </div>
               <div>
-                <small>Хайп</small>
+                <small>{t('releases.hype')}</small>
                 <b>{Math.round(rel.hype)}</b>
               </div>
               <div>
-                <small>Главный рынок</small>
-                <b>{top.name}</b>
+                <small>{t('releases.topMarket')}</small>
+                <b>{regionName(top.id)}</b>
               </div>
             </div>
 
             <div className="row between wrap" style={{ marginTop: 12 }}>
               <span className="muted tiny">
                 {canReissue
-                  ? `Доступно переиздание за ${money(reissueCost)}`
+                  ? t('releases.reissueAvailable', { cost: money(reissueCost) })
                   : rel.reissues >= 2
-                    ? 'Лимит переизданий исчерпан'
+                    ? t('releases.reissueLimit')
                     : rel.weeksOnMarket < REISSUE_COOLDOWN_WEEKS
-                      ? `Переиздание через ${REISSUE_COOLDOWN_WEEKS - rel.weeksOnMarket} нед.`
-                      : 'Слишком мало продаж для переиздания'}
+                      ? t('releases.reissueIn', {
+                          weeks: REISSUE_COOLDOWN_WEEKS - rel.weeksOnMarket,
+                        })
+                      : t('releases.reissueTooFew')}
               </span>
               <button
                 disabled={!canReissue || game.cash < reissueCost}
                 onClick={() => actions.reissue(rel.id)}
               >
-                Переиздать
+                {t('releases.reissue')}
               </button>
             </div>
           </section>

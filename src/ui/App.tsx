@@ -11,16 +11,19 @@ import { Artist } from './screens/Artist'
 import { Report } from './screens/Report'
 import { Onboarding } from './components/Onboarding'
 import { EventModal } from './components/EventModal'
+import { AchievementToast } from './components/AchievementToast'
+import { useLocale, useT } from './useLocale'
+import { setLocale } from '../i18n'
 import { useEffect, useState } from 'react'
 
-const TABS: Array<{ id: TabId; label: string; icon: string }> = [
-  { id: 'office', label: 'Офис', icon: '◉' },
-  { id: 'project', label: 'Студия', icon: '✦' },
-  { id: 'releases', label: 'Релизы', icon: '▤' },
-  { id: 'tour', label: 'Тур', icon: '✈' },
-  { id: 'staff', label: 'Штат', icon: '⚑' },
-  { id: 'artist', label: 'Артист', icon: '♫' },
-  { id: 'report', label: 'Отчёт', icon: '≣' },
+const TABS: Array<{ id: TabId; labelKey: string; icon: string }> = [
+  { id: 'office', labelKey: 'tab.office', icon: '◉' },
+  { id: 'project', labelKey: 'tab.project', icon: '✦' },
+  { id: 'releases', labelKey: 'tab.releases', icon: '▤' },
+  { id: 'tour', labelKey: 'tab.tour', icon: '✈' },
+  { id: 'staff', labelKey: 'tab.staff', icon: '⚑' },
+  { id: 'artist', labelKey: 'tab.artist', icon: '♫' },
+  { id: 'report', labelKey: 'tab.report', icon: '≣' },
 ]
 
 const NARROW_MQ = '(max-width: 720px)'
@@ -30,6 +33,8 @@ export default function GameApp() {
   const tab = useGame((s) => s.tab)
   const setTab = useGame((s) => s.setTab)
   const actions = useGameActions()
+  const t = useT()
+  const locale = useLocale()
   const [narrow, setNarrow] = useState(
     () => typeof window !== 'undefined' && window.matchMedia(NARROW_MQ).matches,
   )
@@ -45,20 +50,18 @@ export default function GameApp() {
   const year = currentYear(game)
 
   if (game.gameOver) {
+    const sold = game.releases.reduce((a, r) => a + r.totalSold, 0)
     return (
       <div className="app">
         <div className="card gameover">
-          <div className="eyebrow">Финал</div>
-          <h1>Лейбл обанкротился</h1>
-          <p className="muted">
-            {year} год, неделя {game.week}. Кэш ушёл ниже лимита.
-          </p>
+          <div className="eyebrow">{t('app.final')}</div>
+          <h1>{t('app.gameOverTitle')}</h1>
+          <p className="muted">{t('app.gameOverText', { year, week: game.week })}</p>
           <p className="muted tiny">
-            Релизов выпущено: {game.releases.length} · продано копий:{' '}
-            {game.releases.reduce((a, r) => a + r.totalSold, 0).toLocaleString('ru-RU')}
+            {t('app.gameOverStats', { releases: game.releases.length, sold })}
           </p>
           <button className="primary" onClick={() => actions.resetTo(Date.now() % 100000, 1950)}>
-            Новая игра
+            {t('app.newGame')}
           </button>
         </div>
         <Onboarding />
@@ -71,18 +74,20 @@ export default function GameApp() {
       <header className="topbar">
         <div className="brand">
           <strong>HITVALE</strong>
-          <span>{era.short.toLowerCase()} · {year}</span>
+          <span>
+            {t(`era.${era.id}.short`)} · {year}
+          </span>
         </div>
 
         {!narrow && (
-          <nav className="tabs" aria-label="Разделы">
-            {TABS.map((t) => (
+          <nav className="tabs" aria-label={t('app.tabs')}>
+            {TABS.map((item) => (
               <button
-                key={t.id}
-                className={tab === t.id ? 'active' : ''}
-                onClick={() => setTab(t.id)}
+                key={item.id}
+                className={tab === item.id ? 'active' : ''}
+                onClick={() => setTab(item.id)}
               >
-                {t.label}
+                {t(item.labelKey)}
               </button>
             ))}
           </nav>
@@ -90,17 +95,25 @@ export default function GameApp() {
 
         <div className="hud">
           <div>
-            <small>Кэш</small>
+            <small>{t('app.cash')}</small>
             <b className={game.cash < 0 ? 'neg' : ''}>{money(game.cash)}</b>
           </div>
           {!narrow && (
             <div>
-              <small>Неделя</small>
+              <small>{t('app.week')}</small>
               <b>{game.week}</b>
             </div>
           )}
+          <button
+            className="lang-btn"
+            aria-label={t('app.language')}
+            title={t('app.language')}
+            onClick={() => setLocale(locale === 'ru' ? 'en' : 'ru')}
+          >
+            {locale === 'ru' ? 'EN' : 'RU'}
+          </button>
           <button className="primary" onClick={actions.advance} disabled={Boolean(game.pendingEvent)}>
-            {narrow ? '→' : 'Неделя →'}
+            {narrow ? '→' : t('app.nextWeek')}
           </button>
         </div>
       </header>
@@ -116,15 +129,15 @@ export default function GameApp() {
       </main>
 
       {narrow && (
-        <nav className="bottom-nav" aria-label="Разделы">
-          {TABS.map((t) => (
+        <nav className="bottom-nav" aria-label={t('app.tabs')}>
+          {TABS.map((item) => (
             <button
-              key={t.id}
-              className={tab === t.id ? 'active' : ''}
-              onClick={() => setTab(t.id)}
+              key={item.id}
+              className={tab === item.id ? 'active' : ''}
+              onClick={() => setTab(item.id)}
             >
-              <span>{t.icon}</span>
-              {t.label}
+              <span>{item.icon}</span>
+              {t(item.labelKey)}
             </button>
           ))}
         </nav>
@@ -132,6 +145,7 @@ export default function GameApp() {
 
       <Onboarding />
       <EventModal />
+      <AchievementToast />
     </div>
   )
 }

@@ -1,4 +1,6 @@
 import type { WeekPoint } from '../game/types'
+import { useT } from './useLocale'
+import { numberLocale } from '../i18n'
 
 interface Props {
   data: WeekPoint[]
@@ -9,8 +11,13 @@ interface Props {
 }
 
 export function Sparkline({ data, field, color = 'var(--accent)', height = 48, label }: Props) {
+  const t = useT()
   if (data.length < 2) {
-    return <div className="muted" style={{ fontSize: 12 }}>Нужно минимум 2 недели данных</div>
+    return (
+      <div className="muted" style={{ fontSize: 12 }}>
+        {t('app.minTwoWeeks')}
+      </div>
+    )
   }
 
   const values = data.map((d) => d[field])
@@ -35,8 +42,10 @@ export function Sparkline({ data, field, color = 'var(--accent)', height = 48, l
     <div>
       {label && (
         <div className="row between" style={{ marginBottom: 4 }}>
-          <span className="muted" style={{ fontSize: 12 }}>{label}</span>
-          <b style={{ fontSize: 13 }}>{last.toLocaleString('ru-RU')}</b>
+          <span className="muted" style={{ fontSize: 12 }}>
+            {label}
+          </span>
+          <b style={{ fontSize: 13 }}>{last.toLocaleString(numberLocale())}</b>
         </div>
       )}
       <svg
@@ -71,18 +80,23 @@ export function Bars({
   height?: number
   label?: string
 }) {
+  const t = useT()
   const slice = data.slice(-24)
   if (slice.length === 0) return null
   const max = Math.max(...slice.map((d) => d[field]), 1)
 
   return (
     <div>
-      {label && <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>{label}</div>}
+      {label && (
+        <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>
+          {label}
+        </div>
+      )}
       <div className="bars" style={{ height }}>
         {slice.map((d) => (
           <i
             key={d.week}
-            title={`нед. ${d.week}: ${d[field].toLocaleString('ru-RU')}`}
+            title={t('app.weekLabel', { week: d.week, value: d[field].toLocaleString(numberLocale()) })}
             style={{ height: `${Math.max(2, (d[field] / max) * 100)}%` }}
             className={field}
           />

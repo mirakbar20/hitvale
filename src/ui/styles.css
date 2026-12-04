@@ -843,3 +843,166 @@ tr:last-child td {
 .danger-zone {
   border-color: rgba(255, 111, 111, 0.18);
 }
+
+/* ---------- M8: language, achievements, editor ---------- */
+
+.lang-btn {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--muted);
+}
+
+.lang-btn:hover,
+.lang-btn:focus-visible {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.ach-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  z-index: 60;
+  animation: ach-in 0.35s ease-out;
+  max-width: calc(100vw - 32px);
+}
+
+.narrow .ach-toast {
+  bottom: calc(var(--nav-h) + 22px);
+}
+
+.ach-toast small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ach-toast b {
+  font-size: 14px;
+}
+
+.ach-toast-icon {
+  color: var(--accent);
+  font-size: 20px;
+  line-height: 1;
+}
+
+@keyframes ach-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ach-toast {
+    animation: none;
+  }
+}
+
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.ach-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  opacity: 0.62;
+}
+
+.ach-item.open {
+  opacity: 1;
+  border-color: rgba(245, 176, 62, 0.4);
+}
+
+.ach-item > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.ach-item b {
+  font-size: 13px;
+}
+
+.ach-icon {
+  font-size: 18px;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.onb-why {
+  margin: 0 0 14px;
+  border-left: 2px solid var(--accent);
+  padding-left: 12px;
+}
+
+.onb-why summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.onb-why summary::-webkit-details-marker {
+  display: none;
+}
+
+.onb-why summary::before {
+  content: '▸ ';
+}
+
+.onb-why[open] summary::before {
+  content: '▾ ';
+}
+
+.onb-why p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.editor {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.editor .field select {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+}

@@ -11,7 +11,8 @@
     "sim": "tsx scripts/sim.ts",
     "batch": "tsx scripts/batch.ts",
     "qa:responsive": "tsx scripts/qa-responsive.ts",
-    "qa:a11y": "tsx scripts/qa-a11y.ts"
+    "qa:a11y": "tsx scripts/qa-a11y.ts",
+    "qa:smoke": "tsx scripts/qa-smoke.ts"
   },
   "dependencies": {
     "react": "^19.1.0",

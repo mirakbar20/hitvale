@@ -17,6 +17,7 @@ import {
   startCampaign,
   startProject,
   startTour,
+  updateArtist,
   workWeek,
 } from '../game/engine'
 import type {
@@ -24,6 +25,7 @@ import type {
   Distribution,
   FormatId,
   GameState,
+  GenreId,
   Policies,
   RegionId,
   ReleaseType,
@@ -52,6 +54,7 @@ interface Actions {
   fire: (role: StaffRole) => void
   policy: (key: keyof Policies, value: boolean) => void
   eventChoice: (optionIndex: number) => void
+  editArtist: (name: string, genre: GenreId, homeRegion: RegionId) => void
   resetTo: (seed: number, year: number, difficulty?: DifficultyId) => void
   importState: (raw: string) => boolean
   exportState: () => string
@@ -208,6 +211,12 @@ export const useGame = create<Store>((set, get) => ({
 
     eventChoice: (optionIndex) => {
       const next = resolveEvent(get().game, optionIndex)
+      persist(next)
+      set({ game: next })
+    },
+
+    editArtist: (name, genre, homeRegion) => {
+      const next = updateArtist(get().game, name, genre, homeRegion)
       persist(next)
       set({ game: next })
     },

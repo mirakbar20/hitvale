@@ -27,6 +27,8 @@ import {
 } from './data'
 import { eraForYear, formatAvailable, type Era } from './eras'
 import { ARTIST_EVENTS, RIVAL_NAMES, rivalPressure } from './events'
+import { newAchievements } from './achievements'
+import { FLAVOR_EVENTS_RU } from '../i18n/flavor'
 import { pick, randInt, randRange } from './rng'
 import type {
   Artist,
@@ -277,7 +279,8 @@ export function createInitialState(
     log: [
       {
         week: 1,
-        text: `Лейбл основан в ${startYear} году. Ваш первый артист — ${name}.`,
+        key: 'log.founded',
+        params: { year: startYear, name },
         kind: 'info',
       },
     ],
@@ -301,6 +304,8 @@ export function createInitialState(
     },
     rivals,
     pendingEvent: null,
+    achievements: [],
+    toursCompleted: 0,
     awards: 0,
     artistChanges: 0,
     nextId: 1,
@@ -322,6 +327,8 @@ export function normalizeState(state: GameState): GameState {
     state.rivals = createRivals(state.rngState)[0]
   }
   if (state.pendingEvent === undefined) state.pendingEvent = null
+  if (!Array.isArray(state.achievements)) state.achievements = []
+  if (typeof state.toursCompleted !== 'number') state.toursCompleted = 0
   if (typeof state.awards !== 'number') state.awards = 0
   if (typeof state.artistChanges !== 'number') state.artistChanges = 0
   if (!state.difficulty) state.difficulty = 'normal'
@@ -341,8 +348,18 @@ export function currentEra(state: GameState): Era {
   return eraForYear(currentYear(state))
 }
 
-function pushLog(state: GameState, text: string, kind: 'info' | 'money' | 'event' = 'info'): void {
-  state.log.unshift({ week: state.week, text, kind })
+function pushLog(
+  state: GameState,
+  key: string,
+  params?: Record<string, string | number>,
+  kind: 'info' | 'money' | 'event' = 'info',
+): void {
+  state.log.unshift({ week: state.week, key, params, kind })
+  if (state.log.length > 60) state.log.pop()
+}
+
+function pushFlavor(state: GameState, index: number): void {
+  state.log.unshift({ week: state.week, flavor: index, kind: 'event' })
   if (state.log.length > 60) state.log.pop()
 }
 
@@ -391,9 +408,10 @@ export function startProject(
   next.cash -= producerCost
   pushLog(
     next,
+    producerCost > 0 ? 'log.projectStarted' : 'log.projectStartedStaff',
     producerCost > 0
-      ? `Начат проект «${title}» (${targetSongs} песен). Аванс продюсеру: $${producerCost}.`
-      : `Начат проект «${title}» (${targetSongs} песен). Штатный продюсер работает без аванса.`,
+      ? { title, songs: targetSongs, cost: producerCost }
+      : { title, songs: targetSongs },
     'money',
   )
   return next
@@ -413,18 +431,18 @@ export function workWeek(state: GameState): GameState {
   if (state.gameOver) return state
   let next: GameState = structuredClone(state)
   if (!next.project) {
-    pushLog(next, 'Нет активного проекта — неделя прошла впустую.', 'event')
+    pushLog(next, 'log.noProject', undefined, 'event')
     return endWeek(next)
   }
   if (next.project.done) {
-    pushLog(next, `Проект «${next.project.title}» готов — выпустите релиз.`, 'event')
+    pushLog(next, 'log.projectReady', { title: next.project.title }, 'event')
     return endWeek(next)
   }
 
   const studio = STUDIO_TIERS[next.project.studioTier]
   const artist = next.artist
   if (artist.stats.energy < 15) {
-    pushLog(next, `${artist.name} выгорел: не хватает энергии на запись. Неделя ушла на восстановление.`, 'event')
+    pushLog(next, 'log.burnedOut', { name: artist.name }, 'event')
     return endWeek(next)
   }
 
@@ -443,11 +461,11 @@ export function workWeek(state: GameState): GameState {
   next.cash -= studio.weeklyCost
   next.rngState = rng
 
-  pushLog(next, `Записана «${song.title}» — ${song.quality.toFixed(1)}★.`)
+  pushLog(next, 'log.songRecorded', { title: song.title, quality: song.quality.toFixed(1) })
 
   if (next.project.songs.length >= next.project.targetSongs) {
     next.project.done = true
-    pushLog(next, `Проект «${next.project.title}» готов к релизу.`)
+    pushLog(next, 'log.projectReadyToRelease', { title: next.project.title })
   }
   return endWeek(next)
 }
@@ -499,11 +517,21 @@ export function releaseProject(
   let upfront = 1500
   if (distribution === 'publisher') {
     next.cash += PUBLISHER_ADVANCE
-    pushLog(next, `Издатель дал аванс $${PUBLISHER_ADVANCE} и забирает ${PUBLISHER_CUT * 100}% выручки.`, 'money')
+    pushLog(
+      next,
+      'log.publisherAdvance',
+      { advance: PUBLISHER_ADVANCE, cut: PUBLISHER_CUT * 100 },
+      'money',
+    )
   }
   next.cash -= upfront
   next.lastCosts += upfront
-  pushLog(next, `Релиз «${release.title}» (${era.short}, ${type === 'album' ? 'альбом' : 'сингл'}).`, 'money')
+  pushLog(
+    next,
+    'log.releaseOut',
+    { title: release.title, era: `@era.${era.id}.short`, type: `@log.releaseType.${type}` },
+    'money',
+  )
   return next
 }
 
@@ -577,7 +605,7 @@ export function marketWeek(state: GameState): GameState {
     const newCert = certificationFor(rel.totalSold)
     if (newCert && newCert !== rel.certification) {
       rel.certification = newCert
-      pushLog(next, `«${rel.title}» получил статус ${newCert.toUpperCase()}!`, 'event')
+      pushLog(next, 'log.certified', { title: rel.title, cert: `@cert.${newCert}` }, 'event')
     }
 
     const priorReleases = next.releases.filter((r) => r.weeksOnMarket > 1).length
@@ -647,75 +675,12 @@ export function marketWeek(state: GameState): GameState {
 
   if (next.cash < BANKRUPTCY_LIMIT && difficultyById(next.difficulty ?? 'normal').bankruptcy) {
     next.gameOver = true
-    pushLog(next, 'Лейбл обанкротился. Игра окончена.', 'event')
+    pushLog(next, 'log.bankrupt', undefined, 'event')
   }
   return next
 }
 
-const EVENTS = [
-  'Артист жалуется на усталость от студии.',
-  'Радиостанция поставила трек в ночной эфир.',
-  'Фан-клуб прислал восторженные письма.',
-  'Журналист написал разгромный обзор.',
-  'Артист подумывает о сольном проекте.',
-  'Фотограф из музыкального журнала просит съёмку.',
-  'Бар в родном городе назвал коктейль в честь артиста.',
-  'Диджей сделал ремикс без разрешения.',
-  'Артист записал демо на телефон в поезде.',
-  'Фанаты собрали деньги на билборд с датой релиза.',
-  'Студийный кот уснул на пульте и чуть не сорвал дубль.',
-  'Местная газета назвала артиста «голосом поколения».',
-  'Сосед по студии попросил спеть на его демо.',
-  'Артист купил на барахолке старую гитару и не расстаётся с ней.',
-  'Плейлист с треком набрал первую тысячу добавлений.',
-  'Кавер-группа играет трек артиста на свадьбах.',
-  'Артист отказался от интервью ради репетиции.',
-  'Винтажный магазин предложил коллаборацию.',
-  'Продюсер нашёл в архиве неиспользованный дубль.',
-  'Артист впервые услышал свой трек в такси.',
-  'Музыкальный блог включил трек в подборку недели.',
-  'Артист поспорил с басистом о порядке песен в альбоме.',
-  'Тётушка артиста продаёт самодельные футболки с его логотипом.',
-  'Школьный оркестр разучил мелодию артиста.',
-  'Сессия прошла идеально с первого дубля.',
-  'Артист потерял голос на два дня и написал стихи.',
-  'Виниловый магазин заказал дополнительный тираж.',
-  'Кто-то оставил восторженный отзыв на кассете в комиссионке.',
-  'Артист придумал название тура в душе.',
-  'Соседи вызвали полицию из-за ночной репетиции.',
-  'Мем с артистом разошёлся по чатам.',
-  'Бариста узнал артиста и включил его трек.',
-  'Артист отказался от рекламы газировки.',
-  'Критик из фanzина похвалил обложку.',
-  'Артист подарил демо-кассету случайному фанату.',
-  'Коллекционер заплатил за первый тираж втрое.',
-  'Радиоведущий перепутал имя артиста в эфире.',
-  'Артист начал вести дневник гастролей.',
-  'Звукорежиссёр признался, что фанат ещё с первых демо.',
-  'Артист записал джингл для пиратской радиостанции.',
-  'На студии сломалась лента — сессию перенесли.',
-  'Клуб в Европе просит включить город в тур.',
-  'Фан перевёл артисту деньги на новую педаль.',
-  'Артист пересмотрел старые записи и нашёл забытый хит.',
-  'Журнал мод хочет взять трек для показа.',
-  'Артист пообещал фанатам сыграть редкую би-сайд.',
-  'Продюсер предложил перезаписать старый трек.',
-  'Ночной диджей поставил трек четыре раза подряд.',
-  'Артист и барабанщик поссорились из-за темпа.',
-  'Студию затопило, но ленты спасли.',
-  'Первый тираж раскупили за выходные.',
-  'Артист дал автограф на чеке в магазине.',
-  'Появился первый фан-сайт артиста.',
-  'Артист отказался менять текст ради ротации.',
-  'Гастрольный автобус сломался по дороге в клуб.',
-  'Бэк-вокалистка привела на сессию всю семью.',
-  'Артист получил письмо из другой страны без обратного адреса.',
-  'Мастеринг-инженер похвалил низ.',
-  'Артист случайно записал идеальный дубль в перерыве.',
-  'Фанаты сделали фanzин с интервью и рисунками.',
-  'Артист выступил на ярмарке бесплатно и собрал толпу.',
-  'Музыкальный критик сменил гнев на милость.',
-]
+const EVENTS = FLAVOR_EVENTS_RU
 
 export const FLAVOR_EVENT_COUNT = EVENTS.length
 
@@ -723,7 +688,7 @@ export function artistWeek(state: GameState): GameState {
   const next: GameState = structuredClone(state)
   let rng = next.rngState
   const artist = next.artist
-  const [evIdx, r1] = randInt(rng, 0, EVENTS.length - 1)
+  const [evIdx, r1] = randInt(rng, 0, FLAVOR_EVENT_COUNT - 1)
   rng = r1
   next.rngState = rng
 
@@ -739,9 +704,9 @@ export function artistWeek(state: GameState): GameState {
   }
 
   if (artist.stats.stress > 80) {
-    pushLog(next, `${artist.name} на грани выгорания. Срочно нужен отдых!`, 'event')
+    pushLog(next, 'log.nearBurnout', { name: artist.name }, 'event')
   } else if (next.rngState % 7 === 0) {
-    pushLog(next, EVENTS[evIdx], 'event')
+    pushFlavor(next, evIdx)
   }
   return next
 }
@@ -834,15 +799,15 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         for (const r of REGIONS) {
           next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 2)
         }
-        pushLog(next, 'Интервью вызвало бурю: слава растёт, нервы тоже.', 'event')
+        pushLog(next, 'log.interviewBold', undefined, 'event')
       } else if (optionIndex === 1) {
-        pushLog(next, 'Артист ушёл от ответа. Пресса осталась равнодушной.', 'event')
+        pushLog(next, 'log.interviewEvasive', undefined, 'event')
       } else {
         next.recognition[artist.homeRegion] = Math.min(
           100,
           next.recognition[artist.homeRegion] + 3 + artist.stats.charisma / 50,
         )
-        pushLog(next, 'Шутка артиста стала мемом — домашний регион оживился.', 'event')
+        pushLog(next, 'log.interviewJoke', undefined, 'event')
       }
       break
     }
@@ -852,12 +817,12 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         next.lastCosts += 1000
         artist.stats.stress = Math.max(0, artist.stats.stress - 40)
         artist.stats.energy = Math.min(100, artist.stats.energy + 50)
-        pushLog(next, 'Артист ушёл в отпуск: −$1 000, силы восстановлены.', 'money')
+        pushLog(next, 'log.exhaustionVacation', undefined, 'money')
       } else {
         next.cash += 2000
         next.lastSales += 2000
         artist.stats.stress = Math.min(100, artist.stats.stress + 20)
-        pushLog(next, 'Артист дотерпел: +$2 000 с концертов, стресс вырос.', 'money')
+        pushLog(next, 'log.exhaustionEndure', undefined, 'money')
       }
       break
     }
@@ -867,11 +832,11 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         next.lastCosts += 8000
         artist.stats.stress = Math.max(0, artist.stats.stress - 50)
         artist.stats.energy = Math.min(100, artist.stats.energy + 30)
-        pushLog(next, 'Курс реабилитации оплачен: −$8 000, артист в порядке.', 'money')
+        pushLog(next, 'log.addictionRehab', undefined, 'money')
       } else {
         artist.stats.energy = Math.max(0, artist.stats.energy - 20)
         artist.stats.stress = Math.min(100, artist.stats.stress + 25)
-        pushLog(next, 'Слухи о веществах растут: энергия падает, стресс растёт.', 'event')
+        pushLog(next, 'log.addictionIgnore', undefined, 'event')
       }
       break
     }
@@ -881,11 +846,11 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         next.lastCosts += 1500
         artist.stats.stress = Math.max(0, artist.stats.stress - 15)
         artist.fame = Math.min(100, artist.fame + 2)
-        pushLog(next, 'Вы встали на сторону артиста: он вдохновлён, −$1 500.', 'money')
+        pushLog(next, 'log.conflictArtist', undefined, 'money')
       } else {
         artist.stats.stress = Math.min(100, artist.stats.stress + 12)
         artist.stats.energy = Math.min(100, artist.stats.energy + 10)
-        pushLog(next, 'Продюсер победил: артист затаил обиду, но работа идёт.', 'event')
+        pushLog(next, 'log.conflictProducer', undefined, 'event')
       }
       break
     }
@@ -894,7 +859,7 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         next.cash -= 10000
         next.lastCosts += 10000
         artist.fame = Math.min(100, artist.fame + 3)
-        pushLog(next, 'Контракт перебит: −$10 000, артист остался.', 'money')
+        pushLog(next, 'log.poachPaid', undefined, 'money')
       } else {
         const [newArtist, r2] = createArtist(next.rngState + next.artistChanges * 97)
         rng = r2
@@ -903,7 +868,7 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         next.artistChanges += 1
         next.recognition = zeroRegions()
         next.recognition[newArtist.homeRegion] = 20
-        pushLog(next, `${artist.name} ушёл к конкурентам. Новый артист — ${newArtist.name}.`, 'event')
+        pushLog(next, 'log.poachLeft', { old: artist.name, new: newArtist.name }, 'event')
       }
       break
     }
@@ -911,17 +876,17 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
       if (optionIndex === 0) {
         next.cash -= 15000
         next.lastCosts += 15000
-        pushLog(next, 'Иск урегулирован: −$15 000.', 'money')
+        pushLog(next, 'log.lawsuitSettled', undefined, 'money')
       } else {
         const [roll, r2] = randRange(rng, 0, 1)
         rng = r2
         if (roll < 0.5) {
           next.cash -= 30000
           next.lastCosts += 30000
-          pushLog(next, 'Суд проигран: −$30 000.', 'money')
+          pushLog(next, 'log.lawsuitLost', undefined, 'money')
         } else {
           artist.fame = Math.min(100, artist.fame + 4)
-          pushLog(next, 'Суд выигран: артист оправдан, репутация укрепилась.', 'event')
+          pushLog(next, 'log.lawsuitWon', undefined, 'event')
         }
       }
       break
@@ -933,9 +898,9 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         for (const r of REGIONS) {
           next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 2)
         }
-        pushLog(next, `${artist.name} получил премию! Слава +5, узнаваемость +2 везде.`, 'event')
+        pushLog(next, 'log.awardWon', { name: artist.name }, 'event')
       } else {
-        pushLog(next, 'Артист пропустил церемонию. Награда досталась конкуренту.', 'event')
+        pushLog(next, 'log.awardSkipped', undefined, 'event')
       }
       break
     }
@@ -945,10 +910,10 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
           next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 4)
         }
         artist.stats.stress = Math.min(100, artist.stats.stress + 10)
-        pushLog(next, 'Эфир на вечернем шоу: узнаваемость +4 везде, стресс +10.', 'event')
+        pushLog(next, 'log.tvAccepted', undefined, 'event')
       } else {
         artist.stats.energy = Math.min(100, artist.stats.energy + 5)
-        pushLog(next, 'Артист отказался от эфира и выспался.', 'event')
+        pushLog(next, 'log.tvDeclined', undefined, 'event')
       }
       break
     }
@@ -959,10 +924,10 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
           next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 1)
         }
         artist.stats.stress = Math.min(100, artist.stats.stress + 8)
-        pushLog(next, 'Ответ критику поднял шум: слава +2, узнаваемость +1 везде.', 'event')
+        pushLog(next, 'log.criticAnswered', undefined, 'event')
       } else {
         artist.stats.stress = Math.min(100, artist.stats.stress + 3)
-        pushLog(next, 'Критика осталась без ответа.', 'event')
+        pushLog(next, 'log.criticIgnored', undefined, 'event')
       }
       break
     }
@@ -973,10 +938,10 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
           next.recognition[artist.homeRegion] + 2,
         )
         artist.stats.stress = Math.max(0, artist.stats.stress - 5)
-        pushLog(next, 'Письмо фаната прочитано в эфире: домашний регион +2, стресс −5.', 'event')
+        pushLog(next, 'log.fanLetterRead', undefined, 'event')
       } else {
         artist.stats.energy = Math.min(100, artist.stats.energy + 5)
-        pushLog(next, 'Артист сохранил письмо себе.', 'event')
+        pushLog(next, 'log.fanLetterKept', undefined, 'event')
       }
       break
     }
@@ -991,18 +956,18 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
             quality: Number(quality.toFixed(2)),
           }
           next.project.songs.push(song)
-          pushLog(next, '«Озарение» записано в проект без недели студии.', 'event')
+          pushLog(next, 'log.museRecorded', undefined, 'event')
           if (next.project.songs.length >= next.project.targetSongs) {
             next.project.done = true
-            pushLog(next, `Проект «${next.project.title}» готов к релизу.`)
+            pushLog(next, 'log.projectReadyToRelease', { title: next.project.title })
           }
         } else {
           artist.stats.energy = Math.min(100, artist.stats.energy + 8)
-          pushLog(next, 'Мелодия записана в блокнот: энергия +8.', 'event')
+          pushLog(next, 'log.museNoted', undefined, 'event')
         }
       } else {
         artist.stats.energy = Math.min(100, artist.stats.energy + 8)
-        pushLog(next, 'Идея отложена — артист отдохнул.', 'event')
+        pushLog(next, 'log.museDelayed', undefined, 'event')
       }
       break
     }
@@ -1013,9 +978,9 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         for (const r of REGIONS) {
           next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 2)
         }
-        pushLog(next, 'Дисстрек взорвал чарты: слава +3, стресс +10.', 'event')
+        pushLog(next, 'log.feudTrack', undefined, 'event')
       } else {
-        pushLog(next, 'Артист проигнорировал выпад коллеги.', 'event')
+        pushLog(next, 'log.feudIgnored', undefined, 'event')
       }
       break
     }
@@ -1030,10 +995,10 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         next.artistChanges += 1
         next.recognition = zeroRegions()
         next.recognition[newArtist.homeRegion] = 20
-        pushLog(next, `Контракт продан за $25 000. Новый артист — ${newArtist.name}.`, 'money')
+        pushLog(next, 'log.contractSold', { new: newArtist.name }, 'money')
       } else {
         artist.fame = Math.min(100, artist.fame + 2)
-        pushLog(next, 'Мейджор получил отказ. Артист ценит верность.', 'event')
+        pushLog(next, 'log.labelOfferDeclined', undefined, 'event')
       }
       break
     }
@@ -1044,9 +1009,9 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         for (const r of REGIONS) {
           next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 3)
         }
-        pushLog(next, 'Благотворительный концерт: узнаваемость +3 везде, −$2 000.', 'money')
+        pushLog(next, 'log.charityPlayed', undefined, 'money')
       } else {
-        pushLog(next, 'Фонд получил вежливый отказ.', 'event')
+        pushLog(next, 'log.charityDeclined', undefined, 'event')
       }
       break
     }
@@ -1055,9 +1020,9 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         next.cash -= 3000
         next.lastCosts += 3000
         for (const rel of next.releases) rel.hype = Math.min(100, rel.hype + 20)
-        pushLog(next, 'Трек добавили в крупный плейлист: −$3 000, продажи растут.', 'money')
+        pushLog(next, 'log.playlistPaid', undefined, 'money')
       } else {
-        pushLog(next, 'Плейлист отклонён.', 'event')
+        pushLog(next, 'log.playlistDeclined', undefined, 'event')
       }
       break
     }
@@ -1067,9 +1032,9 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
           100,
           next.recognition[artist.homeRegion] + 3,
         )
-        pushLog(next, 'Трек в прайм-тайме радио: домашний регион +3.', 'event')
+        pushLog(next, 'log.radioPrime', undefined, 'event')
       } else {
-        pushLog(next, 'Радиостанция осталась без эксклюзива.', 'event')
+        pushLog(next, 'log.radioDeclined', undefined, 'event')
       }
       break
     }
@@ -1080,12 +1045,12 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         for (const r of REGIONS) {
           next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 3)
         }
-        pushLog(next, 'Волна поддержки вирусного клипа: узнаваемость +3 везде, −$1 000.', 'money')
+        pushLog(next, 'log.viralBoosted', undefined, 'money')
       } else {
         for (const r of REGIONS) {
           next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 1)
         }
-        pushLog(next, 'Вирусный клип сам принёс узнаваемость +1 везде.', 'event')
+        pushLog(next, 'log.viralPassive', undefined, 'event')
       }
       break
     }
@@ -1101,7 +1066,39 @@ function endWeek(state: GameState): GameState {
   next = rivalWeek(next)
   next = maybeTriggerEvent(next)
   next = applyPolicies(next)
+  next = awardAchievements(next)
   next.week += 1
+  return next
+}
+
+export function awardAchievements(state: GameState): GameState {
+  const fresh = newAchievements(state)
+  if (fresh.length === 0) return state
+  if (!Array.isArray(state.achievements)) state.achievements = []
+  for (const id of fresh) {
+    state.achievements.push(id)
+    pushLog(state, 'log.achievement', { name: `@ach.${id}.name` }, 'event')
+  }
+  return state
+}
+
+export function updateArtist(
+  state: GameState,
+  name: string,
+  genre: GenreId,
+  homeRegion: RegionId,
+): GameState {
+  const trimmed = name.trim()
+  if (!trimmed) return state
+  const next: GameState = structuredClone(state)
+  next.artist.name = trimmed
+  next.artist.genre = genre
+  next.artist.homeRegion = homeRegion
+  pushLog(next, 'log.artistEdited', {
+    name: trimmed,
+    genre: `@genre.${genre}`,
+    region: `@region.${homeRegion}`,
+  })
   return next
 }
 
@@ -1131,8 +1128,12 @@ export function startCampaign(state: GameState, region: RegionId, tierIndex: num
   next.campaigns.push(campaign)
   next.cash -= price
   next.lastCosts += price
-  const regionName = REGIONS.find((r) => r.id === region)?.name ?? region
-  pushLog(next, `Промо «${tier.name}» в регионе ${regionName}: −$${price}.`, 'money')
+  pushLog(
+    next,
+    'log.promoStarted',
+    { tier: `@campaign.${tierIndex}.name`, region: `@region.${region}`, price },
+    'money',
+  )
   return next
 }
 
@@ -1155,7 +1156,7 @@ export function reissueRelease(state: GameState, releaseId: string): GameState {
   target.hype = Math.max(target.hype, 30 + next.artist.stats.charisma * 0.2)
   next.cash -= cost
   next.lastCosts += cost
-  pushLog(next, `Переиздание «${target.title}» (#${target.reissues}): −$${cost}.`, 'money')
+  pushLog(next, 'log.reissueDone', { title: target.title, n: target.reissues, cost }, 'money')
   return next
 }
 
@@ -1186,7 +1187,7 @@ export function startTour(state: GameState, stops: RegionId[], ticketPrice: numb
   next.tour = tour
   next.cash -= bookingFee
   next.lastCosts += bookingFee
-  pushLog(next, `Тур забронирован: ${uniqueStops.length} городов, сборы $${bookingFee}.`, 'money')
+  pushLog(next, 'log.tourBooked', { cities: uniqueStops.length, fee: bookingFee }, 'money')
   return next
 }
 
@@ -1213,8 +1214,12 @@ function tourWeek(state: GameState): { gross: number; costs: number } {
   tour.gross += gross
   tour.stopIndex += 1
 
-  const regionName = REGIONS.find((r) => r.id === region)?.name ?? region
-  pushLog(state, `Концерт в регионе ${regionName}: ${attendance} билетов, +$${gross}.`, 'money')
+  pushLog(
+    state,
+    'log.concert',
+    { region: `@region.${region}`, tickets: attendance, gross },
+    'money',
+  )
 
   if (attendance > 500) {
     state.recognition[region] = Math.min(100, state.recognition[region] + 1.5)
@@ -1226,9 +1231,11 @@ function tourWeek(state: GameState): { gross: number; costs: number } {
 
   if (tour.stopIndex >= tour.stops.length) {
     tour.done = true
+    if (tour.stops.length >= 3) state.toursCompleted = (state.toursCompleted ?? 0) + 1
     pushLog(
       state,
-      `Тур завершён: ${tour.attendance} зрителей, $${Math.round(tour.gross)} сборов.`,
+      'log.tourDone',
+      { attendance: tour.attendance, gross: Math.round(tour.gross) },
       'event',
     )
   }
@@ -1258,7 +1265,7 @@ export function orderMerch(state: GameState, tierIndex: number, quantity: number
   }
   next.cash -= cost
   next.lastCosts += cost
-  pushLog(next, `Заказан мерч «${tier.name}» x${quantity}: −$${cost}.`, 'money')
+  pushLog(next, 'log.merchOrdered', { tier: `@merch.${tierIndex}.name`, qty: quantity, cost }, 'money')
   return next
 }
 
@@ -1305,11 +1312,7 @@ export function runFestival(state: GameState): GameState {
   next.artist.stats.energy = Math.max(0, next.artist.stats.energy - 25)
   next.artist.stats.stress = Math.min(100, next.artist.stats.stress + 10)
   next.artist.fame = Math.min(100, next.artist.fame + 6)
-  pushLog(
-    next,
-    `Собственный фестиваль: узнаваемость +4% во всех регионах, −$${FESTIVAL_COST}.`,
-    'event',
-  )
+  pushLog(next, 'log.festival', { cost: FESTIVAL_COST }, 'event')
   return next
 }
 
@@ -1324,7 +1327,7 @@ export function hireStaff(state: GameState, role: StaffRole): GameState {
   const next: GameState = structuredClone(state)
   const member: StaffMember = { role, hiredWeek: next.week }
   next.staff.push(member)
-  pushLog(next, `Нанят ${def.name.toLowerCase()}: −$${def.salary} в неделю.`, 'money')
+  pushLog(next, 'log.hired', { name: `@staff.${role}.name`, salary: def.salary }, 'money')
   return next
 }
 
@@ -1333,7 +1336,7 @@ export function fireStaff(state: GameState, role: StaffRole): GameState {
   if (!def || !hasStaff(state, role)) return state
   const next: GameState = structuredClone(state)
   next.staff = next.staff.filter((s) => s.role !== role)
-  pushLog(next, `${def.name} уволен.`, 'event')
+  pushLog(next, 'log.fired', { name: `@staff.${role}.name` }, 'event')
   return next
 }
 
@@ -1361,10 +1364,10 @@ export function applyPolicies(state: GameState): GameState {
   if (p.autoRest) {
     if (next.artist.stats.stress > 70 && next.artist.mode !== 'chill') {
       next = setArtistMode(next, 'chill')
-      pushLog(next, 'Автополитика: артист отправлен на отдых.', 'event')
+      pushLog(next, 'log.policyRest', undefined, 'event')
     } else if (next.artist.stats.stress < 25 && next.artist.mode === 'chill') {
       next = setArtistMode(next, 'work')
-      pushLog(next, 'Автополитика: артист вернулся к работе.', 'event')
+      pushLog(next, 'log.policyWork', undefined, 'event')
     }
   }
 
@@ -1373,7 +1376,7 @@ export function applyPolicies(state: GameState): GameState {
       const updated = reissueRelease(next, rel.id)
       if (updated !== next) {
         next = updated
-        pushLog(next, 'Автополитика: переиздание запущено.', 'event')
+        pushLog(next, 'log.policyReissue', undefined, 'event')
       }
     }
   }
@@ -1394,7 +1397,7 @@ export function applyPolicies(state: GameState): GameState {
     const updated = startCampaign(next, region, 0)
     if (updated !== next) {
       next = updated
-      pushLog(next, 'Автополитика: запущена локальная промо-кампания.', 'event')
+      pushLog(next, 'log.policyPromo', undefined, 'event')
     }
   }
 
@@ -1419,10 +1422,6 @@ export function cancelTour(state: GameState): GameState {
   const wasDone = state.tour.done
   const next: GameState = structuredClone(state)
   next.tour = null
-  pushLog(
-    next,
-    wasDone ? 'Итоги тура закрыты.' : 'Тур отменён. Остаток гонораров не возвращается.',
-    'event',
-  )
+  pushLog(next, wasDone ? 'log.tourClosed' : 'log.tourCancelled', undefined, 'event')
   return next
 }

@@ -1,49 +1,108 @@
-import { REGIONS } from '../../game/data'
+import { useState } from 'react'
+import { GENRES, REGIONS } from '../../game/data'
 import { currentEra, rivalPressureFor } from '../../game/engine'
+import type { GenreId, RegionId } from '../../game/types'
 import { useGameActions, useGameState } from '../store'
-import { genreName, MODE_HINT, MODE_LABEL, regionName } from '../format'
+import { modeHint, modeLabel, regionName } from '../format'
+import { useT } from '../useLocale'
 
-const STATS: Array<[keyof StatsLike, string, string]> = [
-  ['songwriting', 'Песни', 'Влияет на качество песен'],
-  ['charisma', 'Харизма', 'Стартовый хайп релизов'],
-  ['uniqueSound', 'Уникальность', 'Шанс выделиться на рынке'],
-  ['collaborative', 'Коллаборации', 'Готовность работать с другими'],
+const STAT_KEYS: Array<'songwriting' | 'charisma' | 'uniqueSound' | 'collaborative'> = [
+  'songwriting',
+  'charisma',
+  'uniqueSound',
+  'collaborative',
 ]
-
-type StatsLike = {
-  songwriting: number
-  charisma: number
-  uniqueSound: number
-  collaborative: number
-  energy: number
-  stress: number
-}
 
 export function Artist() {
   const game = useGameState()
   const actions = useGameActions()
+  const t = useT()
   const era = currentEra(game)
   const a = game.artist
+
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(a.name)
+  const [genre, setGenre] = useState<GenreId>(a.genre)
+  const [region, setRegion] = useState<RegionId>(a.homeRegion)
+
+  function openEditor() {
+    setName(a.name)
+    setGenre(a.genre)
+    setRegion(a.homeRegion)
+    setEditing(true)
+  }
+
+  function save() {
+    if (!name.trim()) return
+    actions.editArtist(name, genre, region)
+    setEditing(false)
+  }
 
   return (
     <div className="stack-lg">
       <section className="hero card">
-        <div className="eyebrow">Артист · {genreName(a.genre)}</div>
-        <h1>{a.name}</h1>
-        <p className="muted">
-          Домашний регион: {regionName(a.homeRegion)} · спрос на жанр в эпоху: x
-          {era.genreDemand[a.genre]}
-        </p>
+        <div className="row between wrap">
+          <div>
+            <div className="eyebrow">{t('artist.eyebrow', { genre: `@genre.${a.genre}` })}</div>
+            <h1>{a.name}</h1>
+            <p className="muted">
+              {t('artist.homeRegion', {
+                region: `@region.${a.homeRegion}`,
+                demand: era.genreDemand[a.genre],
+              })}
+            </p>
+          </div>
+          <button id="edit-artist" onClick={openEditor}>{t('artist.rename')}</button>
+        </div>
+
+        {editing && (
+          <div className="editor">
+            <div className="stack">
+              <label className="field">
+                <span>{t('artist.nameLabel')}</span>
+                <input value={name} maxLength={32} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>{t('artist.genreLabel')}</span>
+                <select value={genre} onChange={(e) => setGenre(e.target.value as GenreId)}>
+                  {GENRES.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {t(`genre.${g.id}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>{t('artist.regionLabel')}</span>
+                <select value={region} onChange={(e) => setRegion(e.target.value as RegionId)}>
+                  {REGIONS.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {regionName(r.id)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="muted tiny">{t('artist.editHint')}</p>
+              <div className="row">
+                <button className="primary" disabled={!name.trim()} onClick={save}>
+                  {t('artist.save')}
+                </button>
+                <button onClick={() => setEditing(false)}>{t('artist.cancel')}</button>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       <div className="grid-2">
         <section className="card">
-          <h3>Характеристики</h3>
+          <h3>{t('artist.stats')}</h3>
           <div className="stack">
-            {STATS.map(([key, label, hint]) => (
+            {STAT_KEYS.map((key) => (
               <div className="stat" key={key}>
                 <span>
-                  {label} <small className="muted tiny">{hint}</small>
+                  {t(`artist.stat.${key}`)}{' '}
+                  <small className="muted tiny">{t(`artist.stat.${key}Hint`)}</small>
                 </span>
                 <b>{Math.round(a.stats[key])}</b>
                 <div className="bar">
@@ -52,7 +111,7 @@ export function Artist() {
               </div>
             ))}
             <div className="stat">
-              <span>Энергия</span>
+              <span>{t('artist.energy')}</span>
               <b>{Math.round(a.stats.energy)}</b>
               <div className="bar">
                 <i
@@ -67,7 +126,7 @@ export function Artist() {
               </div>
             </div>
             <div className="stat">
-              <span>Стресс</span>
+              <span>{t('artist.stress')}</span>
               <b>{Math.round(a.stats.stress)}</b>
               <div className="bar">
                 <i
@@ -82,7 +141,7 @@ export function Artist() {
         </section>
 
         <section className="card">
-          <h3>Режим недели</h3>
+          <h3>{t('artist.mode')}</h3>
           <div className="stack">
             {(['work', 'focus', 'chill'] as const).map((m) => (
               <button
@@ -90,23 +149,21 @@ export function Artist() {
                 className={`choice wide ${a.mode === m ? 'active' : ''}`}
                 onClick={() => actions.setMode(m)}
               >
-                <b>{MODE_LABEL[m]}</b>
-                <small>{MODE_HINT[m]}</small>
+                <b>{modeLabel(m)}</b>
+                <small>{modeHint(m)}</small>
               </button>
             ))}
           </div>
-          {a.stats.stress > 70 && (
-            <p className="warn tiny">Высокий стресс. Режим «Отдых» быстро приведёт артиста в форму.</p>
-          )}
+          {a.stats.stress > 70 && <p className="warn tiny">{t('artist.highStress')}</p>}
         </section>
       </div>
 
       <section className="card">
-        <h3>Узнаваемость по регионам</h3>
+        <h3>{t('artist.recognition')}</h3>
         <div className="stack">
           {REGIONS.map((r) => (
             <div className="stat slim" key={r.id}>
-              <span>{r.name}</span>
+              <span>{regionName(r.id)}</span>
               <b>{game.recognition[r.id].toFixed(1)}%</b>
               <div className="bar">
                 <i style={{ width: `${game.recognition[r.id]}%` }} />
@@ -117,12 +174,14 @@ export function Artist() {
       </section>
 
       <section className="card">
-        <h3>Репутация</h3>
+        <h3>{t('artist.reputation')}</h3>
         <div className="row wrap">
-          <span className="pill">Слава {Math.round(a.fame)}</span>
-          <span className="pill hot">Награды: {game.awards}</span>
-          <span className="pill">Смен артиста: {game.artistChanges}</span>
-          <span className="pill">Давление конкурентов: −{Math.round(rivalPressureFor(game) * 100)}% продаж</span>
+          <span className="pill">{t('artist.fame', { value: Math.round(a.fame) })}</span>
+          <span className="pill hot">{t('artist.awards', { count: game.awards })}</span>
+          <span className="pill">{t('artist.changes', { count: game.artistChanges })}</span>
+          <span className="pill">
+            {t('artist.rivalPressure', { percent: Math.round(rivalPressureFor(game) * 100) })}
+          </span>
         </div>
       </section>
     </div>

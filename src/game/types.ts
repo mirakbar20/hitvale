@@ -135,7 +135,10 @@ export interface Release {
 
 export interface LogEntry {
   week: number
-  text: string
+  text?: string
+  key?: string
+  params?: Record<string, string | number>
+  flavor?: number
   kind: 'info' | 'money' | 'event'
 }
 
@@ -166,6 +169,8 @@ export interface GameState {
   policies: Policies
   rivals: RivalLabel[]
   pendingEvent: PendingEvent | null
+  achievements: string[]
+  toursCompleted: number
   awards: number
   artistChanges: number
   recognition: Record<RegionId, number>
