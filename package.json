@@ -14,6 +14,7 @@
     "qa:a11y": "tsx scripts/qa-a11y.ts",
     "qa:smoke": "tsx scripts/qa-smoke.ts",
     "qa:pwa": "tsx scripts/qa-pwa.ts",
+    "qa:live": "tsx scripts/qa-live.ts",
     "tauri": "tauri",
     "icons": "tsx scripts/icons.ts"
   },
