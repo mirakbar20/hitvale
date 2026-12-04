@@ -28,6 +28,7 @@ Android/Chrome — кнопка «Установить» в игре или ме
 
 - `docs/CD_MARKET_ANALYSIS.md` — разбор механик CD Market.
 - `docs/NAME.md` — проверка названия HITVALE в сторах и домене.
+- `docs/RELEASE.md` — выпуск: PWA, подпись Android, Play Console, App Store, Steam.
 - `PLAN.md` — архитектура, формулы, роадмап M0–M9.
 
 ## Структура
@@ -35,7 +36,7 @@ Android/Chrome — кнопка «Установить» в игре или ме
 - `src/game/` — чистое ядро (без React): типы, данные, 5 эпох, seeded RNG, движок, достижения.
 - `src/i18n/` — каталоги RU/EN, flavor-события, локаль-стор.
 - `src/ui/` — React-интерфейс: 7 экранов, графики, онбординг с «почему», редактор артиста, установка PWA, Zustand-стор.
-- `src-tauri/` — десктоп-обёртка Tauri 2 (Windows/macOS/Linux).
+- `src-tauri/` — десктоп-обёртка Tauri 2 (Windows/macOS/Linux) и Android (APK/AAB в CI).
 - `scripts/sim.ts` — бот-симуляция баланса; `scripts/batch.ts` — 20 партий на каждой сложности; `scripts/icons.ts` — генерация иконок PWA.
 - `scripts/qa-responsive.ts` — Playwright-проверка вёрстки; `scripts/qa-a11y.ts` — axe-аудит WCAG 2.2 AA; `scripts/qa-smoke.ts` — двуязычный смоук; `scripts/qa-pwa.ts` — установка и офлайн.
 - `tests/` — Vitest: детерминизм, цикл, границы, эпохи, форматы, история, чарт, дистрибуция, туры, мерч, штат, налоги, конкуренты, события, сложности, i18n, достижения.
