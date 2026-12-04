@@ -1006,3 +1006,62 @@ tr:last-child td {
   color: var(--text);
   font: inherit;
 }
+
+.install-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(520px, calc(100vw - 24px));
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+  z-index: 55;
+}
+
+.narrow .install-prompt {
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.install-prompt b {
+  font-size: 14px;
+}
+
+.install-prompt p {
+  margin: 4px 0 0;
+}
+
+.install-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.install-actions .primary {
+  flex: 1;
+}
+
+.offline-badge {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  z-index: 70;
+  pointer-events: none;
+}
+

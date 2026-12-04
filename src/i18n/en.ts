@@ -14,6 +14,13 @@ export const en: Record<string, string> = {
   'app.minTwoWeeks': 'Need at least 2 weeks of data',
   'app.weekLabel': 'wk {week}: {value}',
 
+  'pwa.install': 'Install HITVALE',
+  'pwa.installHint': 'Opens full screen and keeps working without internet.',
+  'pwa.installAction': 'Install',
+  'pwa.iosHint': 'In Safari tap Share → “Add to Home Screen”.',
+  'pwa.dismiss': 'Dismiss install offer',
+  'pwa.offline': 'No connection — the game keeps running',
+
   'tab.office': 'Office',
   'tab.project': 'Studio',
   'tab.releases': 'Releases',

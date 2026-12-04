@@ -14,6 +14,13 @@ export const ru: Record<string, string> = {
   'app.minTwoWeeks': 'Нужно минимум 2 недели данных',
   'app.weekLabel': 'нед. {week}: {value}',
 
+  'pwa.install': 'Установить HITVALE',
+  'pwa.installHint': 'Приложение откроется на весь экран и будет работать без интернета.',
+  'pwa.installAction': 'Установить',
+  'pwa.iosHint': 'В Safari нажмите «Поделиться» → «На экран „Домой“».',
+  'pwa.dismiss': 'Скрыть предложение',
+  'pwa.offline': 'Нет сети — игра продолжает работать',
+
   'tab.office': 'Офис',
   'tab.project': 'Студия',
   'tab.releases': 'Релизы',

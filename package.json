@@ -12,7 +12,10 @@
     "batch": "tsx scripts/batch.ts",
     "qa:responsive": "tsx scripts/qa-responsive.ts",
     "qa:a11y": "tsx scripts/qa-a11y.ts",
-    "qa:smoke": "tsx scripts/qa-smoke.ts"
+    "qa:smoke": "tsx scripts/qa-smoke.ts",
+    "qa:pwa": "tsx scripts/qa-pwa.ts",
+    "tauri": "tauri",
+    "icons": "tsx scripts/icons.ts"
   },
   "dependencies": {
     "react": "^19.1.0",
@@ -21,13 +24,16 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",
     "playwright": "^1.65.2",
+    "sharp": "^0.35.6",
     "tsx": "^4.23.15",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^3.1.1"
   }
 }

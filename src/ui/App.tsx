@@ -12,6 +12,7 @@ import { Report } from './screens/Report'
 import { Onboarding } from './components/Onboarding'
 import { EventModal } from './components/EventModal'
 import { AchievementToast } from './components/AchievementToast'
+import { InstallPrompt, OfflineBadge } from './components/Pwa'
 import { useLocale, useT } from './useLocale'
 import { setLocale } from '../i18n'
 import { useEffect, useState } from 'react'
@@ -146,6 +147,8 @@ export default function GameApp() {
       <Onboarding />
       <EventModal />
       <AchievementToast />
+      <InstallPrompt />
+      <OfflineBadge />
     </div>
   )
 }
