@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { eraForYear, START_YEARS } from '../../game/eras'
 import { ageBracketFor, AGE_BRACKETS, BACKGROUNDS } from '../../game/player'
 import type { BackgroundId, DifficultyId } from '../../game/types'
-import { useGameActions } from '../store'
+import { useGame, useGameActions } from '../store'
+import type { SlotId } from '../saves'
 import { useT } from '../useLocale'
 
 type Mode = 'career' | 'sandbox'
@@ -20,9 +21,14 @@ const DIFFICULTIES: DifficultyId[] = ['easy', 'normal', 'hard']
 export function NewGame({ onBack }: { onBack: () => void }) {
   const t = useT()
   const actions = useGameActions()
+  const slots = useGame((s) => s.slots)
+  const active = useGame((s) => s.activeSlot)
   const [mode, setMode] = useState<Mode>('career')
   const [difficulty, setDifficulty] = useState<DifficultyId>('normal')
   const [year, setYear] = useState(START_YEARS[0])
+  const [slotId, setSlotId] = useState<SlotId>(
+    () => slots.find((s) => s.empty)?.id ?? active ?? 1,
+  )
   const [name, setName] = useState('')
   const [stageName, setStageName] = useState('')
   const [age, setAge] = useState(24)
@@ -31,6 +37,8 @@ export function NewGame({ onBack }: { onBack: () => void }) {
 
   const bracket = ageBracketFor(age)
   const effectiveDifficulty: DifficultyId = mode === 'sandbox' ? 'sandbox' : difficulty
+  const selectedSlot = slots.find((s) => s.id === slotId)
+  const overwrite = Boolean(selectedSlot && !selectedSlot.empty)
 
   const start = (quick: boolean) => {
     if (!quick && !name.trim()) {
@@ -50,6 +58,7 @@ export function NewGame({ onBack }: { onBack: () => void }) {
             age,
             backgroundId,
           },
+      slotId,
     )
   }
 
@@ -144,6 +153,40 @@ export function NewGame({ onBack }: { onBack: () => void }) {
               </select>
             </section>
           </div>
+
+          <section className="ng-section" aria-labelledby="ng-slot">
+            <h2 id="ng-slot">{t('newgame.slot')}</h2>
+            <div className="slot-grid" role="group" aria-labelledby="ng-slot">
+              {slots.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`slot-card ${slotId === s.id ? 'active' : ''}`}
+                  aria-pressed={slotId === s.id}
+                  onClick={() => setSlotId(s.id)}
+                >
+                  <span className="eyebrow">
+                    {t('menu.slot', { n: s.id })}
+                    {s.id === active ? ` · ${t('menu.slotActive')}` : ''}
+                  </span>
+                  {s.empty ? (
+                    <span className="muted tiny">{t('newgame.slotEmpty')}</span>
+                  ) : (
+                    <span className="tiny">
+                      {t('menu.saveInfo', {
+                        artist: s.artist ?? '',
+                        year: s.year ?? 0,
+                        week: s.week ?? 0,
+                      })}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            {overwrite && (
+              <p className="muted tiny">{t('newgame.slotOverwrite', { n: slotId })}</p>
+            )}
+          </section>
 
           <section className="ng-section" aria-labelledby="ng-character">
             <h2 id="ng-character">{t('newgame.character')}</h2>

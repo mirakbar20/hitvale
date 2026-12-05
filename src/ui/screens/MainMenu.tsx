@@ -12,6 +12,8 @@ import pkg from '../../../package.json'
 export function MainMenu() {
   const game = useGame((s) => s.game)
   const hasSave = useGame((s) => s.hasSave)
+  const slots = useGame((s) => s.slots)
+  const activeSlot = useGame((s) => s.activeSlot)
   const actions = useGameActions()
   const t = useT()
   const locale = useLocale()
@@ -50,12 +52,15 @@ export function MainMenu() {
               onClick={actions.continueGame}
               disabled={!hasSave}
             >
-              <span className="eyebrow">{t('menu.continue')}</span>
+              <span className="eyebrow">
+                {t('menu.continue')}
+                {hasSave && !activeSlot ? ` · ${t('menu.autoSave')}` : ''}
+              </span>
               {hasSave ? (
                 <>
                   <strong>{game.artist.name}</strong>
                   <span className="muted">
-                    {t('menu.saveInfo', { artist: game.artist.name, year, week: game.week })}
+                    {t('menu.continueMeta', { year, week: game.week })}
                   </span>
                   <span className="menu-save-meta">
                     {money(game.cash)} · {t(`era.${era.id}.short`)}
@@ -69,6 +74,44 @@ export function MainMenu() {
             <button id="menu-new" className="primary menu-new" onClick={() => setCreating(true)}>
               {t('menu.newGame')}
             </button>
+
+            <div className="slot-list" role="group" aria-label={t('menu.slots')}>
+              <div className="eyebrow">{t('menu.slots')}</div>
+              {slots.map((s) => (
+                <div key={s.id} className={`slot-row ${s.id === activeSlot ? 'active' : ''}`}>
+                  <button
+                    className="slot-main"
+                    onClick={() => actions.loadSlot(s.id)}
+                    disabled={s.empty}
+                  >
+                    <span className="slot-title">
+                      {t('menu.slot', { n: s.id })}
+                      {s.id === activeSlot && (
+                        <span className="slot-badge">{t('menu.slotActive')}</span>
+                      )}
+                    </span>
+                    <span className="muted tiny">
+                      {s.empty
+                        ? t('menu.slotEmpty')
+                        : t('menu.saveInfo', {
+                            artist: s.artist ?? '',
+                            year: s.year ?? 0,
+                            week: s.week ?? 0,
+                          })}
+                    </span>
+                  </button>
+                  {!s.empty && (
+                    <button
+                      className="ghost slot-del"
+                      onClick={() => actions.deleteSlot(s.id)}
+                      aria-label={t('menu.slotDelete', { n: s.id })}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </section>
 
           <aside className="menu-side">

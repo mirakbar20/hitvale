@@ -32,6 +32,18 @@ import type {
   ReleaseType,
   StaffRole,
 } from '../game/types'
+import {
+  activeSlot,
+  deleteSlot as removeSlot,
+  firstEmptySlot,
+  readSlot,
+  readSlotSummaries,
+  setActiveSlot,
+  SLOT_IDS,
+  writeSlot,
+  type SlotId,
+  type SlotSummary,
+} from './saves'
 
 const SAVE_KEY = 'hitvale-save-v4'
 const LEGACY_KEYS = ['hitvale-save-v3', 'hitvale-save-v2', 'hitvale-save-v1', 'label-rush-save-v1']
@@ -63,9 +75,14 @@ interface Actions {
     year: number,
     difficulty: DifficultyId,
     profile?: Partial<PlayerProfile>,
+    slot?: SlotId,
   ) => void
   continueGame: () => void
   toMenu: () => void
+  loadSlot: (slot: SlotId) => void
+  saveSlot: (slot: SlotId) => void
+  deleteSlot: (slot: SlotId) => void
+  refreshSlots: () => void
   resetTo: (seed: number, year: number, difficulty?: DifficultyId) => void
   importState: (raw: string) => boolean
   exportState: () => string
@@ -75,6 +92,8 @@ interface Store {
   game: GameState
   screen: ScreenId
   hasSave: boolean
+  slots: SlotSummary[]
+  activeSlot: SlotId | null
   tab: TabId
   onboardingStep: number
   setTab: (tab: TabId) => void
@@ -118,8 +137,26 @@ function persistScreen(screen: ScreenId): void {
 function persist(game: GameState): void {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(game))
+    const slot = activeSlot(localStorage)
+    if (slot) writeSlot(localStorage, slot, game)
   } catch {
     /* storage full or disabled */
+  }
+}
+
+function safeSlots(): SlotSummary[] {
+  try {
+    return readSlotSummaries(localStorage)
+  } catch {
+    return SLOT_IDS.map((id) => ({ id, empty: true }))
+  }
+}
+
+function safeActiveSlot(): SlotId | null {
+  try {
+    return activeSlot(localStorage)
+  } catch {
+    return null
   }
 }
 
@@ -129,6 +166,8 @@ export const useGame = create<Store>((set, get) => ({
   game: initial.game,
   screen: initialScreen(),
   hasSave: initial.hasSave,
+  slots: safeSlots(),
+  activeSlot: safeActiveSlot(),
   tab: 'office',
   onboardingStep: (() => {
     try {
@@ -254,22 +293,90 @@ export const useGame = create<Store>((set, get) => ({
       set({ game: next })
     },
 
-    newGame: (seed, year, difficulty, profile) => {
+    newGame: (seed, year, difficulty, profile, slotId) => {
       const next = createInitialState(seed, year, difficulty, profile)
+      let target: SlotId = slotId ?? safeActiveSlot() ?? 1
+      try {
+        if (!slotId && !safeActiveSlot()) target = firstEmptySlot(localStorage)
+        setActiveSlot(localStorage, target)
+      } catch {
+        /* ignore */
+      }
       persist(next)
       persistScreen('game')
-      set({ game: next, screen: 'game', hasSave: true, tab: 'office' })
+      set({
+        game: next,
+        screen: 'game',
+        hasSave: true,
+        tab: 'office',
+        activeSlot: target,
+        slots: safeSlots(),
+      })
     },
 
     continueGame: () => {
+      try {
+        if (!activeSlot(localStorage)) {
+          const free = SLOT_IDS.find((id) => !readSlot(localStorage, id))
+          if (free) {
+            setActiveSlot(localStorage, free)
+            writeSlot(localStorage, free, get().game)
+          }
+        }
+      } catch {
+        /* ignore */
+      }
       persistScreen('game')
-      set({ screen: 'game', tab: 'office' })
+      set({ screen: 'game', tab: 'office', activeSlot: safeActiveSlot(), slots: safeSlots() })
     },
 
     toMenu: () => {
       persistScreen('menu')
-      set({ screen: 'menu' })
+      set({ screen: 'menu', slots: safeSlots(), activeSlot: safeActiveSlot() })
     },
+
+    loadSlot: (slot) => {
+      try {
+        const saved = readSlot(localStorage, slot)
+        if (!saved) return
+        const next = normalizeState(saved)
+        setActiveSlot(localStorage, slot)
+        persist(next)
+        persistScreen('game')
+        set({
+          game: next,
+          screen: 'game',
+          hasSave: true,
+          tab: 'office',
+          activeSlot: slot,
+          slots: safeSlots(),
+        })
+      } catch {
+        /* ignore */
+      }
+    },
+
+    saveSlot: (slot) => {
+      try {
+        setActiveSlot(localStorage, slot)
+        persist(get().game)
+      } catch {
+        /* ignore */
+      }
+      set({ activeSlot: slot, slots: safeSlots() })
+    },
+
+    deleteSlot: (slot) => {
+      try {
+        removeSlot(localStorage, slot)
+        if (activeSlot(localStorage) === slot) setActiveSlot(localStorage, null)
+      } catch {
+        /* ignore */
+      }
+      set({ activeSlot: safeActiveSlot(), slots: safeSlots() })
+    },
+
+    refreshSlots: () => set({ slots: safeSlots(), activeSlot: safeActiveSlot() }),
 
     resetTo: (seed, year, difficulty = 'normal') => {
       const next = createInitialState(seed, year, difficulty)
@@ -284,7 +391,14 @@ export const useGame = create<Store>((set, get) => ({
         if (!parsed || typeof parsed.week !== 'number' || !parsed.artist) return false
         persist(normalizeState(parsed))
         persistScreen('game')
-        set({ game: normalizeState(parsed), screen: 'game', hasSave: true, tab: 'office' })
+        set({
+          game: normalizeState(parsed),
+          screen: 'game',
+          hasSave: true,
+          tab: 'office',
+          slots: safeSlots(),
+          activeSlot: safeActiveSlot(),
+        })
         return true
       } catch {
         return false

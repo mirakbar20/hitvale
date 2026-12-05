@@ -110,6 +110,49 @@ async function main() {
   }
   await onb.close()
 
+  const slotCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' })
+  const slotPage = await slotCtx.newPage()
+  await slotPage.addInitScript(() => localStorage.setItem('hitvale-onboarded', '1'))
+  await slotPage.goto(URL)
+  await slotPage.waitForTimeout(300)
+
+  await slotPage.locator('#menu-new').click()
+  await slotPage.locator('#newgame-name').fill('Слот Один')
+  await slotPage.locator('#newgame-stage').fill('ONE')
+  await slotPage.locator('.slot-card').nth(0).click()
+  await slotPage.screenshot({ path: `${OUT}/slots-newgame.png`, fullPage: true })
+  await slotPage.locator('#newgame-start').click()
+  await slotPage.waitForTimeout(400)
+  await slotPage.locator('.menu-btn').click()
+  await slotPage.waitForTimeout(300)
+
+  await slotPage.locator('#menu-new').click()
+  await slotPage.locator('#newgame-name').fill('Слот Два')
+  await slotPage.locator('#newgame-stage').fill('TWO')
+  await slotPage.locator('.slot-card').nth(1).click()
+  await slotPage.locator('#newgame-start').click()
+  await slotPage.waitForTimeout(400)
+  await slotPage.locator('.menu-btn').click()
+  await slotPage.waitForTimeout(300)
+
+  const slotRows = await slotPage.locator('.slot-row').count()
+  if (slotRows !== 3) failures.push(`slot rows: ${slotRows}`)
+  const slotText = await slotPage.locator('.slot-row .slot-main').allInnerTexts()
+  if (!slotText[0]?.includes('ONE')) failures.push(`slot 1 summary wrong: ${slotText[0]}`)
+  if (!slotText[1]?.includes('TWO')) failures.push(`slot 2 summary wrong: ${slotText[1]}`)
+  if (!slotText[2]?.toLowerCase().includes('пуст')) failures.push(`slot 3 should be empty: ${slotText[2]}`)
+  await slotPage.screenshot({ path: `${OUT}/slots-menu.png`, fullPage: true })
+
+  await slotPage.locator('.slot-row .slot-main').nth(0).click()
+  await slotPage.waitForTimeout(400)
+  if (!(await slotPage.locator('.topbar').count())) failures.push('slot load did not enter the game')
+  const loadedName = await slotPage.evaluate(() => {
+    const raw = localStorage.getItem('hitvale-save-v4')
+    return raw ? (JSON.parse(raw).artist?.name as string) : null
+  })
+  if (loadedName !== 'ONE') failures.push(`slot 1 loaded ${loadedName} instead of ONE`)
+  await slotCtx.close()
+
   await browser.close()
 
   for (const f of failures) console.log(`FAIL ${f}`)
