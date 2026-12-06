@@ -33,6 +33,17 @@ async function main() {
     })
     await page.goto(URL)
     await page.waitForTimeout(200)
+    if (await page.locator('#menu-achievements').count()) {
+      await page.locator('#menu-achievements').click()
+      await page.waitForTimeout(250)
+      const achCards = await page.locator('#ach-list .ach-card').count()
+      if (achCards !== 13) failures.push(`${name}: achievements cards: ${achCards}`)
+      if (name === 'ru') {
+        await page.screenshot({ path: `${OUT}/achievements-menu.png`, fullPage: true })
+      }
+      await page.locator('#ach-back').click()
+      await page.waitForTimeout(200)
+    }
     await enterGame(page)
     await page.waitForTimeout(300)
 
@@ -142,6 +153,16 @@ async function main() {
   if (!slotText[1]?.includes('TWO')) failures.push(`slot 2 summary wrong: ${slotText[1]}`)
   if (!slotText[2]?.toLowerCase().includes('пуст')) failures.push(`slot 3 should be empty: ${slotText[2]}`)
   await slotPage.screenshot({ path: `${OUT}/slots-menu.png`, fullPage: true })
+
+  await slotPage.locator('.slot-row').nth(1).locator('.slot-del').click()
+  await slotPage.waitForTimeout(250)
+  const afterDelete = await slotPage.locator('.slot-row .slot-main').nth(1).innerText()
+  if (!afterDelete.toLowerCase().includes('пуст')) {
+    failures.push(`slot 2 was not deleted: ${afterDelete}`)
+  }
+  if ((await slotPage.locator('.slot-row.active').count()) !== 0) {
+    failures.push('active slot marker survived deletion')
+  }
 
   await slotPage.locator('.slot-row .slot-main').nth(0).click()
   await slotPage.waitForTimeout(400)

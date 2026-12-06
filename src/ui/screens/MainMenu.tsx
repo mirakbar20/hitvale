@@ -6,6 +6,7 @@ import { money } from '../format'
 import { useGame, useGameActions } from '../store'
 import { useLocale, useT } from '../useLocale'
 import { InstallPrompt, OfflineBadge } from '../components/Pwa'
+import { Achievements } from './Achievements'
 import { NewGame } from './NewGame'
 import pkg from '../../../package.json'
 
@@ -17,9 +18,10 @@ export function MainMenu() {
   const actions = useGameActions()
   const t = useT()
   const locale = useLocale()
-  const [creating, setCreating] = useState(false)
+  const [panel, setPanel] = useState<'menu' | 'new' | 'achievements'>('menu')
 
-  if (creating) return <NewGame onBack={() => setCreating(false)} />
+  if (panel === 'new') return <NewGame onBack={() => setPanel('menu')} />
+  if (panel === 'achievements') return <Achievements onBack={() => setPanel('menu')} />
 
   const era = currentEra(game)
   const year = currentYear(game)
@@ -71,7 +73,7 @@ export function MainMenu() {
               )}
             </button>
 
-            <button id="menu-new" className="primary menu-new" onClick={() => setCreating(true)}>
+            <button id="menu-new" className="primary menu-new" onClick={() => setPanel('new')}>
               {t('menu.newGame')}
             </button>
 
@@ -115,7 +117,11 @@ export function MainMenu() {
           </section>
 
           <aside className="menu-side">
-            <div className="card menu-card">
+            <button
+              id="menu-achievements"
+              className="card menu-card menu-card-button"
+              onClick={() => setPanel('achievements')}
+            >
               <div className="eyebrow">{t('menu.achievements')}</div>
               <b className="menu-stat">
                 {t('menu.achievementsValue', {
@@ -123,7 +129,7 @@ export function MainMenu() {
                   total: ACHIEVEMENTS.length,
                 })}
               </b>
-            </div>
+            </button>
             <div className="card menu-card menu-card-muted">
               <div className="eyebrow">{t('menu.hallOfFame')}</div>
               <span className="muted">{t('menu.soon')}</span>

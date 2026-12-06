@@ -1599,3 +1599,80 @@ tr:last-child td {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- achievements screen ---------- */
+
+.menu-card-button {
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  font: inherit;
+}
+
+.menu-card-button:hover,
+.menu-card-button:focus-visible {
+  border-color: var(--accent);
+}
+
+.ach-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ach-bar {
+  flex: 1;
+}
+
+.ach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ach-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.ach-card.got {
+  border-color: var(--accent);
+  background: var(--panel-2);
+}
+
+.ach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ach-state {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.ach-state.got {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (max-width: 720px) {
+  .ach-list {
+    grid-template-columns: 1fr;
+  }
+}

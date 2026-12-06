@@ -17,6 +17,12 @@ const TABS = ['Офис', 'Студия', 'Релизы', 'Тур', 'Штат', 
 const browser = await chromium.launch()
 let failures = 0
 
+async function hasHScroll(page: import('playwright').Page): Promise<boolean> {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+  )
+}
+
 for (const device of DEVICES) {
   const ctx = await browser.newContext({
     viewport: { width: device.width, height: device.height },
@@ -32,8 +38,16 @@ for (const device of DEVICES) {
   page.on('pageerror', (e) => errors.push(String(e)))
 
   await page.goto(URL, { waitUntil: 'networkidle' })
+  const menuH = await hasHScroll(page)
+  if (menuH) failures += 1
+  await page.screenshot({ path: `qa/${device.name}-menu.png`, fullPage: false })
+  let ngH = false
   if (await page.locator('#menu-new').count()) {
     await page.locator('#menu-new').click()
+    await page.waitForTimeout(250)
+    ngH = await hasHScroll(page)
+    if (ngH) failures += 1
+    await page.screenshot({ path: `qa/${device.name}-newgame.png`, fullPage: false })
     await page.locator('#newgame-quick').click()
     await page.waitForTimeout(300)
   }
@@ -94,6 +108,7 @@ for (const device of DEVICES) {
 
   console.log(
     `${device.name.padEnd(15)} ${String(device.width).padStart(4)}px | hscroll ${hScroll ? 'FAIL' : 'ok  '} | ` +
+      `menu ${menuH ? 'FAIL' : 'ok'} ng ${ngH ? 'FAIL' : 'ok'} | ` +
       `tabs ${tabResults.join(', ')} | console ${errors.length} | targets<24px ${smallTargets.length}`,
   )
   if (errors.length) console.log('   console:', errors.slice(0, 4).join(' | '))
