@@ -174,6 +174,45 @@ async function main() {
   if (loadedName !== 'ONE') failures.push(`slot 1 loaded ${loadedName} instead of ONE`)
   await slotCtx.close()
 
+  const chCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' })
+  const chPage = await chCtx.newPage()
+  await chPage.addInitScript(() => localStorage.setItem('hitvale-onboarded', '1'))
+  await chPage.goto(URL)
+  await chPage.waitForTimeout(300)
+  await chPage.locator('#menu-new').click()
+  await chPage.locator('#mode-challenge').click()
+  await chPage.waitForTimeout(250)
+  const challengeCards = await chPage.locator('.challenge-card').count()
+  if (challengeCards !== 4) failures.push(`challenge cards: ${challengeCards}`)
+  await chPage.locator('.challenge-card').nth(0).click()
+  await chPage.fill('#newgame-name', 'Испытатель')
+  await chPage.fill('#newgame-stage', 'CHAL')
+  await chPage.screenshot({ path: `${OUT}/challenge-newgame.png`, fullPage: true })
+  await chPage.locator('#newgame-start').click()
+  await chPage.waitForTimeout(500)
+  if (!(await chPage.locator('.challenge-banner').count()))
+    failures.push('challenge banner missing in game')
+  const challengeSave = await chPage.evaluate(() => {
+    const raw = localStorage.getItem('hitvale-save-v4')
+    if (!raw) return null
+    const g = JSON.parse(raw)
+    return {
+      id: g.challenge?.id,
+      year: g.startYear,
+      difficulty: g.difficulty,
+      cash: g.cash,
+      artist: g.artist?.name,
+    }
+  })
+  if (challengeSave?.id !== 'punk77') failures.push(`challenge id: ${challengeSave?.id}`)
+  if (challengeSave?.year !== 1977) failures.push(`challenge year: ${challengeSave?.year}`)
+  if (challengeSave?.difficulty !== 'hard')
+    failures.push(`challenge difficulty: ${challengeSave?.difficulty}`)
+  if (challengeSave?.cash !== 8000) failures.push(`challenge cash: ${challengeSave?.cash}`)
+  if (challengeSave?.artist !== 'CHAL') failures.push(`challenge artist: ${challengeSave?.artist}`)
+  await chPage.screenshot({ path: `${OUT}/challenge-office.png`, fullPage: true })
+  await chCtx.close()
+
   await browser.close()
 
   for (const f of failures) console.log(`FAIL ${f}`)

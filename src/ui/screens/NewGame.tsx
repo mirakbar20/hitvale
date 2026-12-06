@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CHALLENGES, type ChallengeId } from '../../game/challenges'
 import { eraForYear, START_YEARS } from '../../game/eras'
 import { ageBracketFor, AGE_BRACKETS, BACKGROUNDS } from '../../game/player'
 import type { BackgroundId, DifficultyId } from '../../game/types'
@@ -6,7 +7,7 @@ import { useGame, useGameActions } from '../store'
 import type { SlotId } from '../saves'
 import { useT } from '../useLocale'
 
-type Mode = 'career' | 'sandbox'
+type Mode = 'career' | 'sandbox' | 'challenge'
 
 const AGE_PICK: Record<string, number> = {
   teen: 18,
@@ -24,6 +25,7 @@ export function NewGame({ onBack }: { onBack: () => void }) {
   const slots = useGame((s) => s.slots)
   const active = useGame((s) => s.activeSlot)
   const [mode, setMode] = useState<Mode>('career')
+  const [challengeId, setChallengeId] = useState<ChallengeId>('punk77')
   const [difficulty, setDifficulty] = useState<DifficultyId>('normal')
   const [year, setYear] = useState(START_YEARS[0])
   const [slotId, setSlotId] = useState<SlotId>(
@@ -36,7 +38,10 @@ export function NewGame({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState('')
 
   const bracket = ageBracketFor(age)
-  const effectiveDifficulty: DifficultyId = mode === 'sandbox' ? 'sandbox' : difficulty
+  const scenario = CHALLENGES.find((c) => c.id === challengeId) ?? CHALLENGES[0]
+  const effectiveDifficulty: DifficultyId =
+    mode === 'sandbox' ? 'sandbox' : mode === 'challenge' ? scenario.difficulty : difficulty
+  const effectiveYear = mode === 'challenge' ? scenario.year : year
   const selectedSlot = slots.find((s) => s.id === slotId)
   const overwrite = Boolean(selectedSlot && !selectedSlot.empty)
 
@@ -46,10 +51,11 @@ export function NewGame({ onBack }: { onBack: () => void }) {
       return
     }
     const seed = Math.floor(Math.random() * 900000) + 1000
+    const quickCareer = quick && mode !== 'challenge'
     actions.newGame(
       seed,
-      quick ? START_YEARS[0] : year,
-      quick ? 'normal' : effectiveDifficulty,
+      quickCareer ? START_YEARS[0] : effectiveYear,
+      quickCareer ? 'normal' : effectiveDifficulty,
       quick
         ? { age: 24, backgroundId: 'street' }
         : {
@@ -59,6 +65,7 @@ export function NewGame({ onBack }: { onBack: () => void }) {
             backgroundId,
           },
       slotId,
+      mode === 'challenge' ? challengeId : undefined,
     )
   }
 
@@ -87,6 +94,7 @@ export function NewGame({ onBack }: { onBack: () => void }) {
             <div className="ng-grid" role="group" aria-labelledby="ng-mode">
               <button
                 type="button"
+                id="mode-career"
                 className={`ng-card ${mode === 'career' ? 'active' : ''}`}
                 aria-pressed={mode === 'career'}
                 onClick={() => setMode('career')}
@@ -96,6 +104,7 @@ export function NewGame({ onBack }: { onBack: () => void }) {
               </button>
               <button
                 type="button"
+                id="mode-sandbox"
                 className={`ng-card ${mode === 'sandbox' ? 'active' : ''}`}
                 aria-pressed={mode === 'sandbox'}
                 onClick={() => setMode('sandbox')}
@@ -107,52 +116,84 @@ export function NewGame({ onBack }: { onBack: () => void }) {
                 <b>{t('newgame.modeStory')}</b>
                 <span className="muted tiny">{t('menu.soon')}</span>
               </div>
-              <div className="ng-card disabled" aria-disabled="true">
+              <button
+                type="button"
+                id="mode-challenge"
+                className={`ng-card ${mode === 'challenge' ? 'active' : ''}`}
+                aria-pressed={mode === 'challenge'}
+                onClick={() => setMode('challenge')}
+              >
                 <b>{t('newgame.modeChallenge')}</b>
-                <span className="muted tiny">{t('menu.soon')}</span>
-              </div>
+                <span className="muted tiny">{t('newgame.modeChallengeHint')}</span>
+              </button>
             </div>
           </section>
 
-          <div className="ng-row">
-            <section className="ng-section">
-              <h2>{t('newgame.difficulty')}</h2>
-              <div className="ng-chips" role="group" aria-label={t('newgame.difficulty')}>
-                {DIFFICULTIES.map((id) => (
+          {mode === 'challenge' && (
+            <section className="ng-section" aria-labelledby="ng-scenario">
+              <h2 id="ng-scenario">{t('newgame.scenario')}</h2>
+              <div className="challenge-grid" role="group" aria-labelledby="ng-scenario">
+                {CHALLENGES.map((c) => (
                   <button
-                    key={id}
+                    key={c.id}
                     type="button"
-                    className={`chip ${effectiveDifficulty === id ? 'active' : ''}`}
-                    aria-pressed={effectiveDifficulty === id}
-                    disabled={mode === 'sandbox'}
-                    onClick={() => setDifficulty(id)}
+                    className={`challenge-card ${challengeId === c.id ? 'active' : ''}`}
+                    aria-pressed={challengeId === c.id}
+                    onClick={() => setChallengeId(c.id)}
                   >
-                    {t(`difficulty.${id}.name`)}
+                    <b>{t(`challenge.${c.id}.name`)}</b>
+                    <span className="muted tiny">{t(`challenge.${c.id}.desc`)}</span>
+                    <span className="challenge-meta">
+                      {c.year} · {t(`difficulty.${c.difficulty}.name`)} ·{' '}
+                      {t('challenge.deadline', { year: c.year + c.years })}
+                    </span>
                   </button>
                 ))}
-                {mode === 'sandbox' && (
-                  <span className="chip active">{t('difficulty.sandbox.name')}</span>
-                )}
               </div>
             </section>
+          )}
 
-            <section className="ng-section">
-              <label className="ng-label" htmlFor="newgame-year">
-                {t('newgame.year')}
-              </label>
-              <select
-                id="newgame-year"
-                value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
-              >
-                {START_YEARS.map((y) => (
-                  <option key={y} value={y}>
-                    {y} · {t(`era.${eraForYear(y).id}.short`)}
-                  </option>
-                ))}
-              </select>
-            </section>
-          </div>
+          {mode !== 'challenge' && (
+            <div className="ng-row">
+              <section className="ng-section">
+                <h2>{t('newgame.difficulty')}</h2>
+                <div className="ng-chips" role="group" aria-label={t('newgame.difficulty')}>
+                  {DIFFICULTIES.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`chip ${effectiveDifficulty === id ? 'active' : ''}`}
+                      aria-pressed={effectiveDifficulty === id}
+                      disabled={mode === 'sandbox'}
+                      onClick={() => setDifficulty(id)}
+                    >
+                      {t(`difficulty.${id}.name`)}
+                    </button>
+                  ))}
+                  {mode === 'sandbox' && (
+                    <span className="chip active">{t('difficulty.sandbox.name')}</span>
+                  )}
+                </div>
+              </section>
+
+              <section className="ng-section">
+                <label className="ng-label" htmlFor="newgame-year">
+                  {t('newgame.year')}
+                </label>
+                <select
+                  id="newgame-year"
+                  value={year}
+                  onChange={(e) => setYear(Number(e.target.value))}
+                >
+                  {START_YEARS.map((y) => (
+                    <option key={y} value={y}>
+                      {y} · {t(`era.${eraForYear(y).id}.short`)}
+                    </option>
+                  ))}
+                </select>
+              </section>
+            </div>
+          )}
 
           <section className="ng-section" aria-labelledby="ng-slot">
             <h2 id="ng-slot">{t('newgame.slot')}</h2>

@@ -20,6 +20,7 @@ import {
   updateArtist,
   workWeek,
 } from '../game/engine'
+import type { ChallengeId } from '../game/challenges'
 import type {
   DifficultyId,
   Distribution,
@@ -76,6 +77,7 @@ interface Actions {
     difficulty: DifficultyId,
     profile?: Partial<PlayerProfile>,
     slot?: SlotId,
+    challengeId?: ChallengeId,
   ) => void
   continueGame: () => void
   toMenu: () => void
@@ -293,8 +295,8 @@ export const useGame = create<Store>((set, get) => ({
       set({ game: next })
     },
 
-    newGame: (seed, year, difficulty, profile, slotId) => {
-      const next = createInitialState(seed, year, difficulty, profile)
+    newGame: (seed, year, difficulty, profile, slotId, challengeId) => {
+      const next = createInitialState(seed, year, difficulty, profile, challengeId)
       let target: SlotId = slotId ?? safeActiveSlot() ?? 1
       try {
         if (!slotId && !safeActiveSlot()) target = firstEmptySlot(localStorage)

@@ -2,6 +2,7 @@ import { REGIONS } from '../../game/data'
 import { currentEra, currentYear, rivalPressureFor } from '../../game/engine'
 import { useGame, useGameActions, useGameState } from '../store'
 import { Sparkline, Bars } from '../Charts'
+import { ChallengeBanner } from '../components/ChallengeBanner'
 import { genreName, logText, money, num, regionName } from '../format'
 import { useT } from '../useLocale'
 
@@ -46,6 +47,8 @@ export function Office() {
           </button>
         </div>
       </section>
+
+      <ChallengeBanner state={game} />
 
       <div className="grid-cards">
         <div className="kpi card">

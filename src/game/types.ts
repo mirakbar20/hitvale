@@ -15,6 +15,14 @@ export interface PlayerProfile {
   backgroundId: BackgroundId
 }
 
+export interface ChallengeState {
+  id: string
+  won: boolean
+  failed: boolean
+  wonWeek?: number
+  failedWeek?: number
+}
+
 export type ArtistEventId =
   | 'interview'
   | 'exhaustion'
@@ -168,6 +176,7 @@ export interface GameState {
   startYear: number
   difficulty: DifficultyId
   player: PlayerProfile
+  challenge: ChallengeState | null
   cash: number
   artist: Artist
   project: Project | null

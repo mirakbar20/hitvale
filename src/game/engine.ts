@@ -26,6 +26,12 @@ import {
   WEEKLY_SALARY,
 } from './data'
 import { eraForYear, formatAvailable, type Era } from './eras'
+import {
+  challengeComplete,
+  challengeById,
+  challengeDeadlineWeek,
+  type ChallengeId,
+} from './challenges'
 import { ARTIST_EVENTS, RIVAL_NAMES, rivalPressure } from './events'
 import { newAchievements } from './achievements'
 import { FLAVOR_EVENTS_RU } from '../i18n/flavor'
@@ -261,6 +267,7 @@ export function createInitialState(
   startYear = 1950,
   difficulty: DifficultyId = 'normal',
   profile?: Partial<PlayerProfile>,
+  challengeId?: ChallengeId,
 ): GameState {
   let rng = seed
   const [baseArtist, r1] = createArtist(seed)
@@ -271,7 +278,9 @@ export function createInitialState(
   rng = r2
   const name = artist.name
   const homeRegion = artist.homeRegion
-  const diff = difficultyById(difficulty)
+  const challengeDef = challengeById(challengeId)
+  const year = challengeDef?.year ?? startYear
+  const diff = difficultyById(challengeDef?.difficulty ?? difficulty)
 
   const recognition = zeroRegions()
   recognition[homeRegion] = 30
@@ -280,10 +289,11 @@ export function createInitialState(
     seed,
     rngState: rng,
     week: 1,
-    startYear,
+    startYear: year,
     difficulty: diff.id,
     player,
-    cash: diff.startCash,
+    challenge: challengeDef ? { id: challengeDef.id, won: false, failed: false } : null,
+    cash: challengeDef?.startCash ?? diff.startCash,
     artist,
     project: null,
     releases: [],
@@ -292,7 +302,7 @@ export function createInitialState(
       {
         week: 1,
         key: 'log.founded',
-        params: { year: startYear, name },
+        params: { year, name },
         kind: 'info',
       },
     ],
@@ -326,6 +336,7 @@ export function createInitialState(
 
 export function normalizeState(state: GameState): GameState {
   if (!state.player) state.player = defaultProfile(state.artist)
+  if (state.challenge === undefined) state.challenge = null
   if (!Array.isArray(state.history)) state.history = []
   if (!Array.isArray(state.campaigns)) state.campaigns = []
   if (state.tour === undefined) state.tour = null
@@ -1129,7 +1140,27 @@ function endWeek(state: GameState): GameState {
   next = applyPolicies(next)
   next = awardAchievements(next)
   next.week += 1
+  next = evaluateChallenge(next)
   return next
+}
+
+export function evaluateChallenge(state: GameState): GameState {
+  const current = state.challenge
+  if (!current || current.won || current.failed) return state
+  const def = challengeById(current.id)
+  if (!def) return state
+
+  if (state.week > challengeDeadlineWeek(def)) {
+    state.challenge = { ...current, failed: true, failedWeek: state.week }
+    pushLog(state, 'log.challengeFailed', { name: `@challenge.${def.id}.name` }, 'event')
+    return state
+  }
+
+  if (challengeComplete(state, def)) {
+    state.challenge = { ...current, won: true, wonWeek: state.week }
+    pushLog(state, 'log.challengeWon', { name: `@challenge.${def.id}.name` }, 'event')
+  }
+  return state
 }
 
 export function awardAchievements(state: GameState): GameState {
