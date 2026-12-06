@@ -4,6 +4,7 @@ const BASE = 'https://mirakbar20.github.io/hitvale/'
 
 const browser = await chromium.launch()
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' })
+await ctx.addInitScript(() => localStorage.setItem('hitvale-onboarded', '1'))
 const page = await ctx.newPage()
 const failures: string[] = []
 page.on('pageerror', (e) => failures.push(`pageerror: ${String(e)}`))
