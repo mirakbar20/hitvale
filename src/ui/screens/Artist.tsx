@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { GENRES, REGIONS } from '../../game/data'
-import { currentEra, rivalPressureFor } from '../../game/engine'
+import { currentAge, currentEra, rivalPressureFor } from '../../game/engine'
+import { ageBracketFor } from '../../game/player'
 import type { GenreId, RegionId } from '../../game/types'
 import { useGameActions, useGameState } from '../store'
 import { modeHint, modeLabel, regionName } from '../format'
@@ -19,6 +20,8 @@ export function Artist() {
   const t = useT()
   const era = currentEra(game)
   const a = game.artist
+  const age = currentAge(game)
+  const bracket = ageBracketFor(age)
 
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(a.name)
@@ -50,6 +53,10 @@ export function Artist() {
                 region: `@region.${a.homeRegion}`,
                 demand: era.genreDemand[a.genre],
               })}
+            </p>
+            <p className="muted tiny">
+              {t('newgame.age')}: {age} · {t(`age.${bracket.id}.name`)} ·{' '}
+              {t(`bg.${game.player.backgroundId}.name`)}
             </p>
           </div>
           <button id="edit-artist" onClick={openEditor}>{t('artist.rename')}</button>

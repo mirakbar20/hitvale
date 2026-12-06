@@ -5,14 +5,16 @@ export interface AgeBracket {
   min: number
   max: number
   startFame: number
+  energyCap: number
+  regen: number
 }
 
 export const AGE_BRACKETS: AgeBracket[] = [
-  { id: 'teen', min: 16, max: 19, startFame: 0 },
-  { id: 'rising', min: 20, max: 24, startFame: 2 },
-  { id: 'star', min: 25, max: 29, startFame: 5 },
-  { id: 'veteran', min: 30, max: 39, startFame: 8 },
-  { id: 'legend', min: 40, max: 60, startFame: 10 },
+  { id: 'teen', min: 16, max: 19, startFame: 0, energyCap: 100, regen: 1.15 },
+  { id: 'rising', min: 20, max: 24, startFame: 2, energyCap: 100, regen: 1.05 },
+  { id: 'star', min: 25, max: 29, startFame: 5, energyCap: 95, regen: 1 },
+  { id: 'veteran', min: 30, max: 39, startFame: 8, energyCap: 85, regen: 0.9 },
+  { id: 'legend', min: 40, max: 60, startFame: 10, energyCap: 75, regen: 0.8 },
 ]
 
 export interface Background {
@@ -87,6 +89,7 @@ export function applyProfile(artist: Artist, profile: PlayerProfile): Artist {
   const stat = next.stats[background.stat]
   next.stats[background.stat] = Math.min(100, stat + background.bonus)
   next.fame = Math.min(100, next.fame + bracket.startFame + background.startFame)
+  next.stats.energy = Math.min(next.stats.energy, bracket.energyCap)
   return next
 }
 

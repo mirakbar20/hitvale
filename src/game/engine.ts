@@ -29,7 +29,13 @@ import { eraForYear, formatAvailable, type Era } from './eras'
 import { ARTIST_EVENTS, RIVAL_NAMES, rivalPressure } from './events'
 import { newAchievements } from './achievements'
 import { FLAVOR_EVENTS_RU } from '../i18n/flavor'
-import { applyProfile, artistAge as ageFromProfile, defaultProfile, normalizeProfile } from './player'
+import {
+  ageBracketFor,
+  applyProfile,
+  artistAge as ageFromProfile,
+  defaultProfile,
+  normalizeProfile,
+} from './player'
 import { pick, randInt, randRange } from './rng'
 import type {
   Artist,
@@ -699,19 +705,29 @@ export function artistWeek(state: GameState): GameState {
   const next: GameState = structuredClone(state)
   let rng = next.rngState
   const artist = next.artist
+  const bracket = ageBracketFor(currentAge(next))
   const [evIdx, r1] = randInt(rng, 0, FLAVOR_EVENT_COUNT - 1)
   rng = r1
   next.rngState = rng
 
   if (artist.mode === 'chill') {
     artist.stats.stress = Math.max(0, artist.stats.stress - 30)
-    artist.stats.energy = Math.min(100, artist.stats.energy + 35)
+    artist.stats.energy = Math.min(
+      bracket.energyCap,
+      artist.stats.energy + Math.round(35 * bracket.regen),
+    )
   } else if (artist.mode === 'focus') {
-    artist.stats.energy = Math.min(100, artist.stats.energy + 18)
+    artist.stats.energy = Math.min(
+      bracket.energyCap,
+      artist.stats.energy + Math.round(18 * bracket.regen),
+    )
     artist.stats.stress = Math.min(100, artist.stats.stress + 10)
   } else {
     artist.stats.stress = Math.max(0, artist.stats.stress - 6)
-    artist.stats.energy = Math.min(100, artist.stats.energy + 12)
+    artist.stats.energy = Math.min(
+      bracket.energyCap,
+      artist.stats.energy + Math.round(12 * bracket.regen),
+    )
   }
 
   if (artist.stats.stress > 80) {
@@ -753,6 +769,48 @@ function rivalWeek(state: GameState): GameState {
   return state
 }
 
+const EVENT_AGE_RULES: Partial<Record<ArtistEventId, { min?: number; max?: number }>> = {
+  addiction: { min: 24 },
+  exhaustion: { min: 25 },
+  lawsuit: { min: 25 },
+  award: { min: 22 },
+  poach: { max: 39 },
+  label_offer: { min: 26 },
+  muse: { max: 52 },
+  viral_clip: { max: 38 },
+  charity: { min: 30 },
+  feud: { max: 52 },
+  playlist: { max: 55 },
+}
+
+export function eventCandidates(state: GameState): ArtistEventId[] {
+  const stress = state.artist.stats.stress
+  const fame = state.artist.fame
+  const age = currentAge(state)
+  const candidates: ArtistEventId[] = [
+    'interview',
+    'conflict',
+    'critic',
+    'fan_letter',
+    'muse',
+    'tv_show',
+    'radio_hit',
+    'charity',
+  ]
+  if (stress > 55) candidates.push('exhaustion', 'addiction')
+  if (fame > 20) candidates.push('lawsuit', 'award', 'playlist', 'viral_clip', 'feud')
+  if (fame > 30) candidates.push('poach', 'label_offer')
+
+  const allowed = candidates.filter((id) => {
+    const rule = EVENT_AGE_RULES[id]
+    if (!rule) return true
+    if (rule.min !== undefined && age < rule.min) return false
+    if (rule.max !== undefined && age > rule.max) return false
+    return true
+  })
+  return allowed.length > 0 ? allowed : candidates
+}
+
 function maybeTriggerEvent(state: GameState): GameState {
   if (state.pendingEvent) return state
 
@@ -768,19 +826,7 @@ function maybeTriggerEvent(state: GameState): GameState {
 
   if (roll > chance) return { ...state, rngState: rng }
 
-  const candidates: ArtistEventId[] = [
-    'interview',
-    'conflict',
-    'critic',
-    'fan_letter',
-    'muse',
-    'tv_show',
-    'radio_hit',
-    'charity',
-  ]
-  if (stress > 55) candidates.push('exhaustion', 'addiction')
-  if (fame > 20) candidates.push('lawsuit', 'award', 'playlist', 'viral_clip', 'feud')
-  if (fame > 30) candidates.push('poach', 'label_offer')
+  const candidates = eventCandidates(state)
 
   const [idx, r2] = randInt(rng, 0, candidates.length - 1)
   const id = candidates[idx]
@@ -1068,6 +1114,10 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
   }
 
   next.rngState = rng
+  next.artist.stats.energy = Math.min(
+    next.artist.stats.energy,
+    ageBracketFor(currentAge(next)).energyCap,
+  )
   return next
 }
 
