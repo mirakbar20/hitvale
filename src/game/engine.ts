@@ -32,6 +32,14 @@ import {
   challengeDeadlineWeek,
   type ChallengeId,
 } from './challenges'
+import {
+  CALENDAR_EVENTS,
+  calendarEventById,
+  calendarWeekOfYear,
+  calendarYear,
+  culturalStatus,
+  emptyCalendar,
+} from './calendar'
 import { ARTIST_EVENTS, RIVAL_NAMES, rivalPressure } from './events'
 import { newAchievements } from './achievements'
 import { FLAVOR_EVENTS_RU } from '../i18n/flavor'
@@ -293,6 +301,7 @@ export function createInitialState(
     difficulty: diff.id,
     player,
     challenge: challengeDef ? { id: challengeDef.id, won: false, failed: false } : null,
+    calendar: emptyCalendar(),
     cash: challengeDef?.startCash ?? diff.startCash,
     artist,
     project: null,
@@ -337,6 +346,13 @@ export function createInitialState(
 export function normalizeState(state: GameState): GameState {
   if (!state.player) state.player = defaultProfile(state.artist)
   if (state.challenge === undefined) state.challenge = null
+  if (!state.calendar || typeof state.calendar !== 'object') {
+    state.calendar = emptyCalendar()
+  } else {
+    if (!state.calendar.entries) state.calendar.entries = {}
+    if (!state.calendar.results) state.calendar.results = {}
+    if (!Array.isArray(state.calendar.trophies)) state.calendar.trophies = []
+  }
   if (!Array.isArray(state.history)) state.history = []
   if (!Array.isArray(state.campaigns)) state.campaigns = []
   if (state.tour === undefined) state.tour = null
@@ -1132,6 +1148,76 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
   return next
 }
 
+export function enterCulturalEvent(state: GameState, id: string): GameState {
+  const def = calendarEventById(id)
+  if (!def) return state
+  if (culturalStatus(state, def) !== 'open') return state
+
+  const next: GameState = structuredClone(state)
+  next.cash -= def.fee
+  next.lastCosts += def.fee
+  next.calendar.entries[def.id] = calendarYear(next)
+  pushLog(
+    next,
+    'log.calendarEntered',
+    { name: `@calendar.${def.id}.name`, price: def.fee },
+    'money',
+  )
+  return next
+}
+
+function culturalScore(state: GameState): number {
+  const bestRec = Math.max(...REGIONS.map((r) => state.recognition[r.id]))
+  const skill = (state.artist.stats.charisma + state.artist.stats.uniqueSound) / 2
+  const promo = hasStaff(state, 'promo') ? 5 : 0
+  const [noise, rng] = randInt(state.rngState, 0, 12)
+  state.rngState = rng
+  return Math.round(
+    state.artist.fame * 0.5 + bestRec * 0.3 + skill * 0.4 + promo + noise,
+  )
+}
+
+export function resolveCulturalEvents(state: GameState): GameState {
+  const next: GameState = structuredClone(state)
+  const year = calendarYear(next)
+
+  for (const def of CALENDAR_EVENTS) {
+    if (def.week !== calendarWeekOfYear(next)) continue
+    if (next.calendar.entries[def.id] !== year) continue
+
+    const score = culturalScore(next)
+    const won = score >= def.threshold
+    next.calendar.results[def.id] = { year, score, won }
+
+    if (won) {
+      next.cash += def.rewardCash
+      next.lastSales += def.rewardCash
+      next.artist.fame = Math.min(100, next.artist.fame + def.rewardFame)
+      for (const r of REGIONS) {
+        next.recognition[r.id] = Math.min(100, next.recognition[r.id] + def.rewardRecognition)
+      }
+      if (def.kind === 'awards') next.awards += 1
+      const trophy = `${def.id}:${year}`
+      if (!next.calendar.trophies.includes(trophy)) next.calendar.trophies.push(trophy)
+      pushLog(
+        next,
+        'log.calendarWin',
+        { name: `@calendar.${def.id}.name`, score },
+        'event',
+      )
+    } else {
+      pushLog(
+        next,
+        'log.calendarLoss',
+        { name: `@calendar.${def.id}.name`, score },
+        'event',
+      )
+    }
+  }
+
+  return next
+}
+
 function endWeek(state: GameState): GameState {
   let next = marketWeek(state)
   next = artistWeek(next)
@@ -1140,6 +1226,7 @@ function endWeek(state: GameState): GameState {
   next = applyPolicies(next)
   next = awardAchievements(next)
   next.week += 1
+  next = resolveCulturalEvents(next)
   next = evaluateChallenge(next)
   return next
 }

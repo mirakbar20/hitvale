@@ -23,6 +23,18 @@ export interface ChallengeState {
   failedWeek?: number
 }
 
+export interface CulturalResultState {
+  year: number
+  score: number
+  won: boolean
+}
+
+export interface CalendarState {
+  entries: Record<string, number>
+  results: Record<string, CulturalResultState>
+  trophies: string[]
+}
+
 export type ArtistEventId =
   | 'interview'
   | 'exhaustion'
@@ -177,6 +189,7 @@ export interface GameState {
   difficulty: DifficultyId
   player: PlayerProfile
   challenge: ChallengeState | null
+  calendar: CalendarState
   cash: number
   artist: Artist
   project: Project | null

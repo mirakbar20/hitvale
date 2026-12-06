@@ -211,6 +211,22 @@ async function main() {
   if (challengeSave?.cash !== 8000) failures.push(`challenge cash: ${challengeSave?.cash}`)
   if (challengeSave?.artist !== 'CHAL') failures.push(`challenge artist: ${challengeSave?.artist}`)
   await chPage.screenshot({ path: `${OUT}/challenge-office.png`, fullPage: true })
+
+  await chPage.locator('#open-calendar').click()
+  await chPage.waitForTimeout(300)
+  const calendarCards = await chPage.locator('.calendar-card').count()
+  if (calendarCards !== 6) failures.push(`calendar cards: ${calendarCards}`)
+  const enterWinter = await chPage.locator('#enter-winterStage').count()
+  if (!enterWinter) failures.push('winter stage is not open at week 1')
+  else {
+    await chPage.locator('#enter-winterStage').click()
+    await chPage.waitForTimeout(250)
+    if ((await chPage.locator('.calendar-state.entered').count()) !== 1)
+      failures.push('calendar entry status not shown')
+  }
+  await chPage.screenshot({ path: `${OUT}/calendar-screen.png`, fullPage: true })
+  await chPage.locator('#calendar-back').click()
+  await chPage.waitForTimeout(200)
   await chCtx.close()
 
   await browser.close()

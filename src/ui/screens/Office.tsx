@@ -46,6 +46,11 @@ export function Office() {
             {t('office.nextWeek')}
           </button>
         </div>
+        <div className="row">
+          <button id="open-calendar" className="ghost" onClick={() => setTab('calendar')}>
+            {t('calendar.open')}
+          </button>
+        </div>
       </section>
 
       <ChallengeBanner state={game} />

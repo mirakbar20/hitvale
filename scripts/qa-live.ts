@@ -61,6 +61,12 @@ if (!(await page.locator('#menu-new').count())) {
   await page.locator('#newgame-quick').click()
   await page.waitForTimeout(600)
   if (!(await page.locator('.topbar').count())) failures.push('quick start did not enter the game on live site')
+  await page.locator('#open-calendar').click()
+  await page.waitForTimeout(300)
+  if ((await page.locator('.calendar-card').count()) !== 6)
+    failures.push('calendar screen missing on live site')
+  await page.locator('#calendar-back').click()
+  await page.waitForTimeout(200)
 }
 
 await page.screenshot({ path: 'qa/m9-live.png', fullPage: false })

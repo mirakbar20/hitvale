@@ -1772,3 +1772,85 @@ tr:last-child td {
     align-items: flex-start;
   }
 }
+
+/* ---------- cultural calendar ---------- */
+
+.calendar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.calendar-card {
+  border-left: 3px solid var(--line);
+}
+
+.calendar-card.open,
+.calendar-card.won {
+  border-left-color: var(--accent);
+}
+
+.calendar-card.entered {
+  border-left-color: var(--accent-2);
+}
+
+.calendar-card.lost,
+.calendar-card.missed {
+  opacity: 0.78;
+}
+
+.calendar-card h2 {
+  margin: 2px 0 0;
+  font-size: 20px;
+}
+
+.calendar-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  text-align: right;
+}
+
+.calendar-state {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.calendar-state.open,
+.calendar-state.entered {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.calendar-state.won {
+  color: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+.calendar-state.lost,
+.calendar-state.missed {
+  color: var(--muted);
+}
+
+.trophy-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (max-width: 720px) {
+  .calendar-side {
+    align-items: flex-start;
+    text-align: left;
+  }
+}

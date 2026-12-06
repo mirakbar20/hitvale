@@ -55,6 +55,13 @@ for (const device of DEVICES) {
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForTimeout(300)
 
+  await page.locator('#open-calendar').click()
+  await page.waitForTimeout(250)
+  const calendarH = await hasHScroll(page)
+  if (calendarH) failures += 1
+  await page.locator('#calendar-back').click()
+  await page.waitForTimeout(200)
+
   const overflow = await page.evaluate(() => {
     const docW = document.documentElement.clientWidth
     const bad: string[] = []
@@ -108,7 +115,7 @@ for (const device of DEVICES) {
 
   console.log(
     `${device.name.padEnd(15)} ${String(device.width).padStart(4)}px | hscroll ${hScroll ? 'FAIL' : 'ok  '} | ` +
-      `menu ${menuH ? 'FAIL' : 'ok'} ng ${ngH ? 'FAIL' : 'ok'} | ` +
+      `menu ${menuH ? 'FAIL' : 'ok'} ng ${ngH ? 'FAIL' : 'ok'} cal ${calendarH ? 'FAIL' : 'ok'} | ` +
       `tabs ${tabResults.join(', ')} | console ${errors.length} | targets<24px ${smallTargets.length}`,
   )
   if (errors.length) console.log('   console:', errors.slice(0, 4).join(' | '))

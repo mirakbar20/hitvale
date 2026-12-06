@@ -3,6 +3,7 @@ import {
   advanceWeek,
   cancelTour,
   createInitialState,
+  enterCulturalEvent,
   fireStaff,
   hireStaff,
   normalizeState,
@@ -50,7 +51,15 @@ const SAVE_KEY = 'hitvale-save-v4'
 const LEGACY_KEYS = ['hitvale-save-v3', 'hitvale-save-v2', 'hitvale-save-v1', 'label-rush-save-v1']
 const SCREEN_KEY = 'hitvale-screen'
 
-export type TabId = 'office' | 'artist' | 'project' | 'releases' | 'tour' | 'staff' | 'report'
+export type TabId =
+  | 'office'
+  | 'artist'
+  | 'project'
+  | 'releases'
+  | 'tour'
+  | 'staff'
+  | 'report'
+  | 'calendar'
 export type ScreenId = 'menu' | 'game'
 
 interface Actions {
@@ -66,6 +75,7 @@ interface Actions {
   merch: (tierIndex: number, quantity: number) => void
   setMerchPrice: (id: string, price: number) => void
   festival: () => void
+  enterCalendar: (id: string) => void
   hire: (role: StaffRole) => void
   fire: (role: StaffRole) => void
   policy: (key: keyof Policies, value: boolean) => void
@@ -261,6 +271,12 @@ export const useGame = create<Store>((set, get) => ({
 
     festival: () => {
       const next = runFestival(get().game)
+      persist(next)
+      set({ game: next })
+    },
+
+    enterCalendar: (id) => {
+      const next = enterCulturalEvent(get().game, id)
       persist(next)
       set({ game: next })
     },

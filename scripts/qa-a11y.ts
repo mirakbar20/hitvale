@@ -66,6 +66,14 @@ for (let i = 0; i < tabs.length; i += 1) {
 await tabs[0].click()
 await page.waitForTimeout(200)
 
+await page.locator('#open-calendar').click()
+await page.waitForTimeout(300)
+await audit('calendar', 390)
+await page.screenshot({ path: 'qa/a11y-calendar-390.png', fullPage: true })
+await page.setViewportSize({ width: 390, height: 844 })
+await page.locator('#calendar-back').click()
+await page.waitForTimeout(200)
+
 for (const width of [390, 768]) {
   await audit('game', width)
 }

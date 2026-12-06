@@ -9,6 +9,7 @@ import { Tour } from './screens/Tour'
 import { Staff } from './screens/Staff'
 import { Artist } from './screens/Artist'
 import { Report } from './screens/Report'
+import { CalendarScreen } from './screens/Calendar'
 import { MainMenu } from './screens/MainMenu'
 import { Onboarding } from './components/Onboarding'
 import { EventModal } from './components/EventModal'
@@ -141,6 +142,7 @@ export default function GameApp() {
         {tab === 'staff' && <Staff />}
         {tab === 'artist' && <Artist />}
         {tab === 'report' && <Report />}
+        {tab === 'calendar' && <CalendarScreen />}
       </main>
 
       {narrow && (
