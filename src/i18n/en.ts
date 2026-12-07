@@ -434,6 +434,20 @@ export const en: Record<string, string> = {
   'artist.stat.collaborativeHint': 'Willingness to work with others',
   'artist.energy': 'Energy',
   'artist.stress': 'Stress',
+
+  'persona.title': 'Image',
+  'persona.hint': 'Image shapes sales, awards and events. A shift costs money and is available once every 8 weeks.',
+  'persona.cost': 'Shift: {price}',
+  'persona.cooldown': 'Next shift: week {week}',
+  'persona.shiftTo': 'Shift image: {axis}',
+  'persona.scandal': 'Scandal',
+  'persona.scandal.hint': 'Press attention and crisis risk.',
+  'persona.artistry': 'Artistry',
+  'persona.artistry.hint': 'Weight with critics and juries.',
+  'persona.commerce': 'Commerce',
+  'persona.commerce.hint': 'Playlists and wide sales.',
+  'persona.loyalty': 'Loyalty',
+  'persona.loyalty.hint': 'Fan resistance to scandals.',
   'artist.mode': 'Weekly mode',
   'artist.highStress': 'High stress. Rest mode will get the artist back in shape quickly.',
   'artist.recognition': 'Recognition by region',
@@ -515,6 +529,7 @@ export const en: Record<string, string> = {
 
   'log.achievement': 'Achievement unlocked: {name}',
   'log.artistEdited': 'Artist profile updated: {name} · {genre} · {region}.',
+  'log.imageShift': 'Image shifted: {axis}',
 
   'event.eyebrow': 'Event · week {week}',
 

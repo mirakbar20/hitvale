@@ -1,4 +1,11 @@
-import type { AgeBracketId, Artist, ArtistStats, BackgroundId, PlayerProfile } from './types'
+import type { AgeBracketId, Artist, ArtistStats, BackgroundId, Persona, PlayerProfile } from './types'
+
+export const NEUTRAL_PERSONA: Persona = {
+  scandal: 50,
+  artistry: 50,
+  commerce: 50,
+  loyalty: 50,
+}
 
 export interface AgeBracket {
   id: AgeBracketId
@@ -22,16 +29,59 @@ export interface Background {
   stat: keyof ArtistStats
   bonus: number
   startFame: number
+  persona: Persona
 }
 
 export const BACKGROUNDS: Background[] = [
-  { id: 'punk', stat: 'uniqueSound', bonus: 3, startFame: 1 },
-  { id: 'pop', stat: 'charisma', bonus: 3, startFame: 2 },
-  { id: 'folk', stat: 'songwriting', bonus: 3, startFame: 0 },
-  { id: 'dj', stat: 'uniqueSound', bonus: 3, startFame: 1 },
-  { id: 'heir', stat: 'charisma', bonus: 2, startFame: 3 },
-  { id: 'choir', stat: 'songwriting', bonus: 2, startFame: 0 },
-  { id: 'street', stat: 'collaborative', bonus: 2, startFame: 0 },
+  {
+    id: 'punk',
+    stat: 'uniqueSound',
+    bonus: 3,
+    startFame: 1,
+    persona: { scandal: 65, artistry: 60, commerce: 30, loyalty: 45 },
+  },
+  {
+    id: 'pop',
+    stat: 'charisma',
+    bonus: 3,
+    startFame: 2,
+    persona: { scandal: 40, artistry: 35, commerce: 75, loyalty: 55 },
+  },
+  {
+    id: 'folk',
+    stat: 'songwriting',
+    bonus: 3,
+    startFame: 0,
+    persona: { scandal: 25, artistry: 75, commerce: 30, loyalty: 50 },
+  },
+  {
+    id: 'dj',
+    stat: 'uniqueSound',
+    bonus: 3,
+    startFame: 1,
+    persona: { scandal: 55, artistry: 65, commerce: 45, loyalty: 35 },
+  },
+  {
+    id: 'heir',
+    stat: 'charisma',
+    bonus: 2,
+    startFame: 3,
+    persona: { scandal: 35, artistry: 30, commerce: 80, loyalty: 25 },
+  },
+  {
+    id: 'choir',
+    stat: 'songwriting',
+    bonus: 2,
+    startFame: 0,
+    persona: { scandal: 15, artistry: 50, commerce: 35, loyalty: 70 },
+  },
+  {
+    id: 'street',
+    stat: 'collaborative',
+    bonus: 2,
+    startFame: 0,
+    persona: { scandal: 40, artistry: 45, commerce: 40, loyalty: 65 },
+  },
 ]
 
 export const DEFAULT_AGE = 24
@@ -85,6 +135,7 @@ export function applyProfile(artist: Artist, profile: PlayerProfile): Artist {
     ...artist,
     name: profile.stageName || artist.name,
     stats: { ...artist.stats },
+    persona: { ...background.persona },
   }
   const stat = next.stats[background.stat]
   next.stats[background.stat] = Math.min(100, stat + background.bonus)

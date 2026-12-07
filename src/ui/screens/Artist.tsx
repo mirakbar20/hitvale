@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { GENRES, REGIONS } from '../../game/data'
-import { currentAge, currentEra, rivalPressureFor } from '../../game/engine'
+import { currentAge, currentEra, IMAGE_SHIFT_COOLDOWN, IMAGE_SHIFT_COST, rivalPressureFor } from '../../game/engine'
 import { ageBracketFor } from '../../game/player'
-import type { GenreId, RegionId } from '../../game/types'
+import type { GenreId, Persona, RegionId } from '../../game/types'
 import { useGameActions, useGameState } from '../store'
-import { modeHint, modeLabel, regionName } from '../format'
+import { modeHint, modeLabel, money, regionName } from '../format'
 import { useT } from '../useLocale'
 
 const STAT_KEYS: Array<'songwriting' | 'charisma' | 'uniqueSound' | 'collaborative'> = [
@@ -22,6 +22,11 @@ export function Artist() {
   const a = game.artist
   const age = currentAge(game)
   const bracket = ageBracketFor(age)
+  const persona = a.persona
+  const axes: Array<keyof Persona> = ['scandal', 'artistry', 'commerce', 'loyalty']
+  const lastShift = a.lastShiftWeek ?? 0
+  const cooldownLeft = lastShift > 0 ? Math.max(0, lastShift + IMAGE_SHIFT_COOLDOWN - game.week) : 0
+  const canShift = cooldownLeft === 0 && game.cash >= IMAGE_SHIFT_COST
 
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(a.name)
@@ -164,6 +169,40 @@ export function Artist() {
           {a.stats.stress > 70 && <p className="warn tiny">{t('artist.highStress')}</p>}
         </section>
       </div>
+
+      <section className="card">
+        <div className="row between wrap">
+          <h3>{t('persona.title')}</h3>
+          <span className="muted tiny">
+            {cooldownLeft > 0
+              ? t('persona.cooldown', { week: lastShift + IMAGE_SHIFT_COOLDOWN })
+              : t('persona.cost', { price: money(IMAGE_SHIFT_COST) })}
+          </span>
+        </div>
+        <p className="muted tiny">{t('persona.hint')}</p>
+        <div className="persona-list">
+          {axes.map((axis) => (
+            <div className="persona-row" key={axis}>
+              <div className="persona-name">
+                <b>{t(`persona.${axis}`)}</b>
+                <small className="muted tiny">{t(`persona.${axis}.hint`)}</small>
+              </div>
+              <b className="persona-val">{persona[axis]}</b>
+              <button
+                className="ghost persona-shift"
+                disabled={!canShift}
+                aria-label={t('persona.shiftTo', { axis: t(`persona.${axis}`) })}
+                onClick={() => actions.shiftPersona(axis)}
+              >
+                +5
+              </button>
+              <div className="bar">
+                <i style={{ width: `${persona[axis]}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <section className="card">
         <h3>{t('artist.recognition')}</h3>

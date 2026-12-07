@@ -434,6 +434,20 @@ export const ru: Record<string, string> = {
   'artist.stat.collaborativeHint': 'Готовность работать с другими',
   'artist.energy': 'Энергия',
   'artist.stress': 'Стресс',
+
+  'persona.title': 'Имидж',
+  'persona.hint': 'Имидж влияет на продажи, премии и события. Сдвиг стоит деньги и доступен раз в 8 недель.',
+  'persona.cost': 'Сдвиг: {price}',
+  'persona.cooldown': 'Следующий сдвиг: неделя {week}',
+  'persona.shiftTo': 'Сдвинуть имидж: {axis}',
+  'persona.scandal': 'Скандальность',
+  'persona.scandal.hint': 'Внимание прессы и риск кризисов.',
+  'persona.artistry': 'Артистизм',
+  'persona.artistry.hint': 'Вес у критиков и жюри.',
+  'persona.commerce': 'Коммерция',
+  'persona.commerce.hint': 'Плейлисты и широкие продажи.',
+  'persona.loyalty': 'Лояльность',
+  'persona.loyalty.hint': 'Устойчивость фанатов к скандалам.',
   'artist.mode': 'Режим недели',
   'artist.highStress': 'Высокий стресс. Режим «Отдых» быстро приведёт артиста в форму.',
   'artist.recognition': 'Узнаваемость по регионам',
@@ -515,6 +529,7 @@ export const ru: Record<string, string> = {
 
   'log.achievement': 'Достижение открыто: {name}',
   'log.artistEdited': 'Профиль артиста обновлён: {name} · {genre} · {region}.',
+  'log.imageShift': 'Имидж сдвинут: {axis}',
 
   'event.eyebrow': 'Событие · неделя {week}',
 

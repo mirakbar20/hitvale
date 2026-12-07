@@ -69,6 +69,15 @@ async function main() {
 
     await page.locator('.bottom-nav button, .tabs button').nth(5).click()
     await page.waitForTimeout(150)
+    const personaRows = await page.locator('.persona-row').count()
+    if (personaRows !== 4) failures.push(`${name}: persona rows: ${personaRows}`)
+    const commerceBefore = Number(await page.locator('.persona-val').nth(2).innerText())
+    await page.locator('.persona-shift').nth(2).click()
+    await page.waitForTimeout(200)
+    const commerceAfter = Number(await page.locator('.persona-val').nth(2).innerText())
+    if (commerceAfter !== commerceBefore + 5) {
+      failures.push(`${name}: persona shift ${commerceBefore} -> ${commerceAfter}`)
+    }
     await page.screenshot({ path: `${OUT}/m8-artist-${locale}.png`, fullPage: true })
     const editButton = page.locator('#edit-artist')
     if (await editButton.count()) {

@@ -39,6 +39,7 @@ import {
   calendarYear,
   culturalStatus,
   emptyCalendar,
+  type CulturalEventDef,
 } from './calendar'
 import { ARTIST_EVENTS, RIVAL_NAMES, rivalPressure } from './events'
 import { newAchievements } from './achievements'
@@ -48,6 +49,7 @@ import {
   applyProfile,
   artistAge as ageFromProfile,
   defaultProfile,
+  NEUTRAL_PERSONA,
   normalizeProfile,
 } from './player'
 import { pick, randInt, randRange } from './rng'
@@ -62,6 +64,7 @@ import type {
   GameState,
   GenreId,
   MerchLine,
+  Persona,
   Policies,
   PlayerProfile,
   Project,
@@ -245,6 +248,7 @@ function createArtist(seed: number): [Artist, number] {
       energy: 100,
       stress: 0,
     },
+    persona: { ...NEUTRAL_PERSONA },
     fame: 5,
     mode: 'work',
   }
@@ -345,6 +349,8 @@ export function createInitialState(
 
 export function normalizeState(state: GameState): GameState {
   if (!state.player) state.player = defaultProfile(state.artist)
+  if (!state.artist.persona) state.artist.persona = { ...NEUTRAL_PERSONA }
+  if (typeof state.artist.lastShiftWeek !== 'number') state.artist.lastShiftWeek = 0
   if (state.challenge === undefined) state.challenge = null
   if (!state.calendar || typeof state.calendar !== 'object') {
     state.calendar = emptyCalendar()
@@ -595,6 +601,8 @@ export function marketWeek(state: GameState): GameState {
   let sales = 0
   let costs = 0
   let bestChart = 999
+  const commerce = next.artist.persona?.commerce ?? 50
+  const commerceMult = 0.9 + Math.min(100, Math.max(0, commerce)) / 500
 
   for (const rel of next.releases) {
     rel.weeksOnMarket += 1
@@ -628,6 +636,7 @@ export function marketWeek(state: GameState): GameState {
         reachMult *
         rivalDrag *
         demandMult *
+        commerceMult *
         noise
       rel.unitsByRegion[region.id] += Math.round(units)
       weekUnits += units
@@ -827,15 +836,21 @@ export function eventCandidates(state: GameState): ArtistEventId[] {
   if (stress > 55) candidates.push('exhaustion', 'addiction')
   if (fame > 20) candidates.push('lawsuit', 'award', 'playlist', 'viral_clip', 'feud')
   if (fame > 30) candidates.push('poach', 'label_offer')
+  const persona = state.artist.persona ?? NEUTRAL_PERSONA
+  if (persona.scandal > 60) candidates.push('interview', 'feud')
+  if (persona.artistry > 60) candidates.push('critic', 'muse')
+  if (persona.commerce > 60) candidates.push('playlist', 'tv_show')
+  if (persona.loyalty > 60) candidates.push('fan_letter', 'charity')
 
-  const allowed = candidates.filter((id) => {
+  const unique = Array.from(new Set(candidates))
+  const allowed = unique.filter((id) => {
     const rule = EVENT_AGE_RULES[id]
     if (!rule) return true
     if (rule.min !== undefined && age < rule.min) return false
     if (rule.max !== undefined && age > rule.max) return false
     return true
   })
-  return allowed.length > 0 ? allowed : candidates
+  return allowed.length > 0 ? allowed : unique
 }
 
 function maybeTriggerEvent(state: GameState): GameState {
@@ -1166,14 +1181,26 @@ export function enterCulturalEvent(state: GameState, id: string): GameState {
   return next
 }
 
-function culturalScore(state: GameState): number {
+function culturalScore(state: GameState, def: CulturalEventDef): number {
   const bestRec = Math.max(...REGIONS.map((r) => state.recognition[r.id]))
   const skill = (state.artist.stats.charisma + state.artist.stats.uniqueSound) / 2
   const promo = hasStaff(state, 'promo') ? 5 : 0
+  const persona = state.artist.persona ?? NEUTRAL_PERSONA
+  const personaBonus =
+    def.kind === 'awards'
+      ? persona.artistry * 0.15 + persona.loyalty * 0.05
+      : def.kind === 'gala'
+        ? persona.commerce * 0.1 + persona.scandal * 0.1
+        : persona.commerce * 0.1 + persona.loyalty * 0.05
   const [noise, rng] = randInt(state.rngState, 0, 12)
   state.rngState = rng
   return Math.round(
-    state.artist.fame * 0.5 + bestRec * 0.3 + skill * 0.4 + promo + noise,
+    state.artist.fame * 0.5 +
+      bestRec * 0.3 +
+      skill * 0.4 +
+      promo +
+      noise +
+      personaBonus,
   )
 }
 
@@ -1185,7 +1212,7 @@ export function resolveCulturalEvents(state: GameState): GameState {
     if (def.week !== calendarWeekOfYear(next)) continue
     if (next.calendar.entries[def.id] !== year) continue
 
-    const score = culturalScore(next)
+    const score = culturalScore(next, def)
     const won = score >= def.threshold
     next.calendar.results[def.id] = { year, score, won }
 
@@ -1259,6 +1286,35 @@ export function awardAchievements(state: GameState): GameState {
     pushLog(state, 'log.achievement', { name: `@ach.${id}.name` }, 'event')
   }
   return state
+}
+
+export const IMAGE_SHIFT_COST = 2500
+export const IMAGE_SHIFT_COOLDOWN = 8
+
+const PERSONA_OPPOSITE: Record<keyof Persona, keyof Persona> = {
+  scandal: 'loyalty',
+  loyalty: 'scandal',
+  artistry: 'commerce',
+  commerce: 'artistry',
+}
+
+export function shiftPersona(state: GameState, axis: keyof Persona): GameState {
+  const artist = state.artist
+  const persona = artist.persona ?? NEUTRAL_PERSONA
+  const last = artist.lastShiftWeek ?? 0
+  if (last > 0 && state.week - last < IMAGE_SHIFT_COOLDOWN) return state
+  if (state.cash < IMAGE_SHIFT_COST) return state
+
+  const next: GameState = structuredClone(state)
+  next.cash -= IMAGE_SHIFT_COST
+  next.lastCosts += IMAGE_SHIFT_COST
+  next.artist.persona = { ...persona }
+  next.artist.persona[axis] = Math.min(100, persona[axis] + 5)
+  const opposite = PERSONA_OPPOSITE[axis]
+  next.artist.persona[opposite] = Math.max(0, persona[opposite] - 3)
+  next.artist.lastShiftWeek = next.week
+  pushLog(next, 'log.imageShift', { axis: `@persona.${axis}` }, 'money')
+  return next
 }
 
 export function updateArtist(

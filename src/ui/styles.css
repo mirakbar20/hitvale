@@ -1854,3 +1854,38 @@ tr:last-child td {
     text-align: left;
   }
 }
+
+/* ---------- persona ---------- */
+
+.persona-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.persona-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.persona-name {
+  display: flex;
+  flex-direction: column;
+}
+
+.persona-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.persona-shift {
+  min-width: 42px;
+  min-height: 32px;
+  padding: 2px 8px;
+}
+
+.persona-row .bar {
+  grid-column: 1 / -1;
+}

@@ -15,6 +15,13 @@ export interface PlayerProfile {
   backgroundId: BackgroundId
 }
 
+export interface Persona {
+  scandal: number
+  artistry: number
+  commerce: number
+  loyalty: number
+}
+
 export interface ChallengeState {
   id: string
   won: boolean
@@ -95,8 +102,10 @@ export interface Artist {
   genre: GenreId
   homeRegion: RegionId
   stats: ArtistStats
+  persona: Persona
   fame: number
   mode: ArtistMode
+  lastShiftWeek?: number
 }
 
 export interface Song {

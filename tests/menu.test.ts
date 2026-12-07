@@ -24,6 +24,7 @@ function artist(overrides: Partial<Artist> = {}): Artist {
       stress: 10,
     },
     fame: 10,
+    persona: { scandal: 50, artistry: 50, commerce: 50, loyalty: 50 },
     mode: 'work',
     ...overrides,
   }

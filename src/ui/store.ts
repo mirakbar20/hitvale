@@ -15,6 +15,7 @@ import {
   setArtistMode,
   setMerchPrice,
   setPolicy,
+  shiftPersona,
   startCampaign,
   startProject,
   startTour,
@@ -29,6 +30,7 @@ import type {
   GameState,
   GenreId,
   PlayerProfile,
+  Persona,
   Policies,
   RegionId,
   ReleaseType,
@@ -81,6 +83,7 @@ interface Actions {
   policy: (key: keyof Policies, value: boolean) => void
   eventChoice: (optionIndex: number) => void
   editArtist: (name: string, genre: GenreId, homeRegion: RegionId) => void
+  shiftPersona: (axis: keyof Persona) => void
   newGame: (
     seed: number,
     year: number,
@@ -307,6 +310,12 @@ export const useGame = create<Store>((set, get) => ({
 
     editArtist: (name, genre, homeRegion) => {
       const next = updateArtist(get().game, name, genre, homeRegion)
+      persist(next)
+      set({ game: next })
+    },
+
+    shiftPersona: (axis) => {
+      const next = shiftPersona(get().game, axis)
       persist(next)
       set({ game: next })
     },
