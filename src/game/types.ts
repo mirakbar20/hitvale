@@ -7,6 +7,13 @@ export type StaffRole = 'promo' | 'accountant' | 'lawyer' | 'producer'
 export type DifficultyId = 'easy' | 'normal' | 'hard' | 'sandbox'
 export type AgeBracketId = 'teen' | 'rising' | 'star' | 'veteran' | 'legend'
 export type FanSegmentId = 'teens' | 'adults' | 'critics' | 'underground' | 'casual'
+export type NpcId =
+  | 'producer'
+  | 'manager'
+  | 'songwriter'
+  | 'journalist'
+  | 'rival'
+  | 'fanRep'
 export type BackgroundId = 'punk' | 'pop' | 'folk' | 'dj' | 'heir' | 'choir' | 'street'
 
 export interface PlayerProfile {
@@ -201,6 +208,8 @@ export interface GameState {
   challenge: ChallengeState | null
   calendar: CalendarState
   fans: Record<FanSegmentId, number>
+  relationships: Record<NpcId, number>
+  lastSocialWeek: number
   cash: number
   artist: Artist
   project: Project | null

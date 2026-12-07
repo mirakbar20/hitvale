@@ -28,6 +28,14 @@ import {
 import { eraForYear, formatAvailable, type Era } from './eras'
 import { fanMultiplier, fanTick, initialFans } from './fans'
 import {
+  initialRelationships,
+  NPC_COOLDOWN,
+  NPC_COST,
+  NPC_GAIN,
+  NPCS,
+  npcMultiplier,
+} from './relationships'
+import {
   challengeComplete,
   challengeById,
   challengeDeadlineWeek,
@@ -65,6 +73,7 @@ import type {
   GameState,
   GenreId,
   MerchLine,
+  NpcId,
   Persona,
   Policies,
   PlayerProfile,
@@ -308,6 +317,8 @@ export function createInitialState(
     challenge: challengeDef ? { id: challengeDef.id, won: false, failed: false } : null,
     calendar: emptyCalendar(),
     fans: initialFans(artist.persona),
+    relationships: initialRelationships(player.backgroundId),
+    lastSocialWeek: 0,
     cash: challengeDef?.startCash ?? diff.startCash,
     artist,
     project: null,
@@ -353,6 +364,10 @@ export function normalizeState(state: GameState): GameState {
   if (!state.player) state.player = defaultProfile(state.artist)
   if (!state.artist.persona) state.artist.persona = { ...NEUTRAL_PERSONA }
   if (!state.fans) state.fans = initialFans(state.artist.persona)
+  if (!state.relationships) {
+    state.relationships = initialRelationships(state.player.backgroundId)
+  }
+  if (typeof state.lastSocialWeek !== 'number') state.lastSocialWeek = 0
   if (typeof state.artist.lastShiftWeek !== 'number') state.artist.lastShiftWeek = 0
   if (state.challenge === undefined) state.challenge = null
   if (!state.calendar || typeof state.calendar !== 'object') {
@@ -432,7 +447,10 @@ export function staffSalary(state: GameState): number {
 export function campaignCost(state: GameState, tierIndex: number): number {
   const tier = CAMPAIGN_TIERS[tierIndex]
   if (!tier) return 0
-  return Math.round(tier.budget * (hasStaff(state, 'promo') ? 0.8 : 1))
+  const manager = state.relationships?.manager ?? 0
+  const discount =
+    Math.abs(manager) < 20 ? 1 : 1 - Math.max(-100, Math.min(100, manager)) / 1000
+  return Math.round(tier.budget * (hasStaff(state, 'promo') ? 0.8 : 1) * discount)
 }
 
 export function taxRate(state: GameState): number {
@@ -476,7 +494,15 @@ function songQuality(state: GameState, studioMult: number, producerMult: number)
   const focusFactor = state.artist.mode === 'focus' ? 1.08 : 1
   const base = 1 + (state.artist.stats.songwriting / 100) * 2
   const [noise, rng] = randRange(state.rngState, 0.9, 1.1)
-  const q = base * studioMult * producerMult * energyFactor * stressFactor * focusFactor * noise
+  const q =
+    base *
+    studioMult *
+    producerMult *
+    npcMultiplier(state.relationships?.producer ?? 0) *
+    energyFactor *
+    stressFactor *
+    focusFactor *
+    noise
   return [Math.min(5, Math.max(1, q)), rng]
 }
 
@@ -627,7 +653,10 @@ export function marketWeek(state: GameState): GameState {
       const [noise, r1] = randRange(rng, 0.9, 1.1)
       rng = r1
       const recFactor = (0.04 + rec * 0.9) * (1 + campaignBoost)
-      const rivalDrag = 1 - rivalPressure(next)
+      const rivalDrag = Math.min(
+        1,
+        Math.max(0, 1 - rivalPressure(next) + (next.relationships?.rival ?? 0) / 500),
+      )
       const units =
         region.market *
         era.regionWeight[region.id] *
@@ -1204,6 +1233,8 @@ function culturalScore(state: GameState, def: CulturalEventDef): number {
       : def.kind === 'gala'
         ? ((fans.teens + fans.casual) / 2) * 0.1
         : fans.underground * 0.15 + fans.adults * 0.05
+  const pressBonus =
+    def.kind === 'awards' ? (state.relationships?.journalist ?? 0) * 0.05 : 0
   const [noise, rng] = randInt(state.rngState, 0, 12)
   state.rngState = rng
   return Math.round(
@@ -1213,7 +1244,8 @@ function culturalScore(state: GameState, def: CulturalEventDef): number {
       promo +
       noise +
       personaBonus +
-      fanBonus,
+      fanBonus +
+      pressBonus,
   )
 }
 
@@ -1328,6 +1360,34 @@ export function shiftPersona(state: GameState, axis: keyof Persona): GameState {
   next.artist.persona[opposite] = Math.max(0, persona[opposite] - 3)
   next.artist.lastShiftWeek = next.week
   pushLog(next, 'log.imageShift', { axis: `@persona.${axis}` }, 'money')
+  return next
+}
+
+export const NPC_TALK_COST = NPC_COST
+export const NPC_TALK_COOLDOWN = NPC_COOLDOWN
+
+export function talkToNpc(state: GameState, id: NpcId): GameState {
+  if (!NPCS.includes(id)) return state
+  const last = state.lastSocialWeek ?? 0
+  if (last > 0 && state.week - last < NPC_COOLDOWN) return state
+  if (state.cash < NPC_COST) return state
+
+  const next: GameState = structuredClone(state)
+  next.cash -= NPC_COST
+  next.lastCosts += NPC_COST
+  const relationships = next.relationships ?? initialRelationships(next.player.backgroundId)
+  const current = relationships[id] ?? 0
+  next.relationships = {
+    ...relationships,
+    [id]: Math.max(-100, Math.min(100, current + NPC_GAIN)),
+  }
+  next.lastSocialWeek = next.week
+  pushLog(
+    next,
+    'log.npcTalk',
+    { name: `@npc.${id}`, value: next.relationships[id] },
+    'money',
+  )
   return next
 }
 

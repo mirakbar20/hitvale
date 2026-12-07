@@ -73,6 +73,19 @@ async function main() {
     if (personaRows !== 4) failures.push(`${name}: persona rows: ${personaRows}`)
     const fanRows = await page.locator('.fans-card .stat').count()
     if (fanRows !== 5) failures.push(`${name}: fan rows: ${fanRows}`)
+    const relationRows = await page.locator('.relation-row').count()
+    if (relationRows !== 6) failures.push(`${name}: relation rows: ${relationRows}`)
+    const producerBefore = Number(
+      (await page.locator('.relation-row').nth(0).locator('b').nth(1).innerText()).replace('+', ''),
+    )
+    await page.locator('.relation-talk').nth(0).click()
+    await page.waitForTimeout(200)
+    const producerAfter = Number(
+      (await page.locator('.relation-row').nth(0).locator('b').nth(1).innerText()).replace('+', ''),
+    )
+    if (producerAfter !== producerBefore + 8) {
+      failures.push(`${name}: relationship ${producerBefore} -> ${producerAfter}`)
+    }
     const commerceBefore = Number(await page.locator('.persona-val').nth(2).innerText())
     await page.locator('.persona-shift').nth(2).click()
     await page.waitForTimeout(200)

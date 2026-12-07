@@ -1,7 +1,16 @@
 import { useState } from 'react'
 import { GENRES, REGIONS } from '../../game/data'
 import { FAN_SEGMENTS } from '../../game/fans'
-import { currentAge, currentEra, IMAGE_SHIFT_COOLDOWN, IMAGE_SHIFT_COST, rivalPressureFor } from '../../game/engine'
+import { NPCS } from '../../game/relationships'
+import {
+  currentAge,
+  currentEra,
+  IMAGE_SHIFT_COOLDOWN,
+  IMAGE_SHIFT_COST,
+  NPC_TALK_COOLDOWN,
+  NPC_TALK_COST,
+  rivalPressureFor,
+} from '../../game/engine'
 import { ageBracketFor } from '../../game/player'
 import type { GenreId, Persona, RegionId } from '../../game/types'
 import { useGameActions, useGameState } from '../store'
@@ -33,6 +42,10 @@ export function Artist() {
     (best, id) => ((fans[id] ?? 0) > (fans[best] ?? 0) ? id : best),
     FAN_SEGMENTS[0],
   )
+  const relationships = game.relationships ?? {}
+  const lastSocial = game.lastSocialWeek ?? 0
+  const socialLeft = lastSocial > 0 ? Math.max(0, lastSocial + NPC_TALK_COOLDOWN - game.week) : 0
+  const canTalk = socialLeft === 0 && game.cash >= NPC_TALK_COST
 
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(a.name)
@@ -228,6 +241,45 @@ export function Artist() {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="card relationships-card">
+        <div className="row between wrap">
+          <h3>{t('relations.title')}</h3>
+          <span className="muted tiny">
+            {socialLeft > 0
+              ? t('relations.cooldown', { week: lastSocial + NPC_TALK_COOLDOWN })
+              : t('relations.cost', { price: money(NPC_TALK_COST) })}
+          </span>
+        </div>
+        <p className="muted tiny">{t('relations.hint')}</p>
+        <div className="relations-list">
+          {NPCS.map((id) => {
+            const value = relationships[id] ?? 0
+            return (
+              <div className="relation-row" key={id}>
+                <div className="relation-name">
+                  <b>{t(`npc.${id}.name`)}</b>
+                  <small className="muted tiny">{t(`npc.${id}.hint`)}</small>
+                </div>
+                <b className={value < 0 ? 'neg' : ''}>
+                  {value > 0 ? `+${value}` : value}
+                </b>
+                <button
+                  className="ghost relation-talk"
+                  disabled={!canTalk}
+                  aria-label={t('relations.talkTo', { name: t(`npc.${id}.name`) })}
+                  onClick={() => actions.talkToNpc(id)}
+                >
+                  {t('relations.talk')}
+                </button>
+                <div className={`bar relation-bar ${value < 0 ? 'neg' : ''}`}>
+                  <i style={{ width: `${Math.abs(value)}%` }} />
+                </div>
+              </div>
+            )
+          })}
         </div>
       </section>
 

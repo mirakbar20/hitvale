@@ -44,14 +44,21 @@ export function fanTick(state: GameState): Fans {
   const year = state.startYear + Math.floor((Math.max(1, state.week) - 1) / 52)
   const touring = state.tour ? 0.2 : 0
   const festival = state.lastFestivalYear === year ? 0.15 : 0
+  const rep = (state.relationships?.fanRep ?? 0) / 1000
 
   const gains: Fans = {
-    teens: avgHype * (0.3 + persona.commerce / 200) + avgQuality * 0.015 + touring + festival,
-    adults: avgHype * (0.2 + persona.loyalty / 250) + avgQuality * 0.025 + festival,
-    critics: avgQuality * 0.03 + persona.artistry * 0.008,
+    teens:
+      avgHype * (0.3 + persona.commerce / 200) + avgQuality * 0.015 + touring + festival + rep,
+    adults: avgHype * (0.2 + persona.loyalty / 250) + avgQuality * 0.025 + festival + rep,
+    critics: avgQuality * 0.03 + persona.artistry * 0.008 + rep,
     underground:
-      avgQuality * 0.02 + persona.artistry * 0.006 + persona.scandal * 0.006 + touring,
-    casual: avgHype * (0.25 + persona.commerce / 300) + persona.commerce * 0.006 + festival,
+      avgQuality * 0.02 +
+      persona.artistry * 0.006 +
+      persona.scandal * 0.006 +
+      touring +
+      rep,
+    casual:
+      avgHype * (0.25 + persona.commerce / 300) + persona.commerce * 0.006 + festival + rep,
   }
 
   const next = { ...current }

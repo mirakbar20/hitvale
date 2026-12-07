@@ -19,6 +19,7 @@ import {
   startCampaign,
   startProject,
   startTour,
+  talkToNpc,
   updateArtist,
   workWeek,
 } from '../game/engine'
@@ -29,6 +30,7 @@ import type {
   FormatId,
   GameState,
   GenreId,
+  NpcId,
   PlayerProfile,
   Persona,
   Policies,
@@ -84,6 +86,7 @@ interface Actions {
   eventChoice: (optionIndex: number) => void
   editArtist: (name: string, genre: GenreId, homeRegion: RegionId) => void
   shiftPersona: (axis: keyof Persona) => void
+  talkToNpc: (id: NpcId) => void
   newGame: (
     seed: number,
     year: number,
@@ -316,6 +319,12 @@ export const useGame = create<Store>((set, get) => ({
 
     shiftPersona: (axis) => {
       const next = shiftPersona(get().game, axis)
+      persist(next)
+      set({ game: next })
+    },
+
+    talkToNpc: (id) => {
+      const next = talkToNpc(get().game, id)
       persist(next)
       set({ game: next })
     },
