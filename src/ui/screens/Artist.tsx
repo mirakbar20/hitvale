@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { GENRES, REGIONS } from '../../game/data'
+import { FAN_SEGMENTS } from '../../game/fans'
 import { currentAge, currentEra, IMAGE_SHIFT_COOLDOWN, IMAGE_SHIFT_COST, rivalPressureFor } from '../../game/engine'
 import { ageBracketFor } from '../../game/player'
 import type { GenreId, Persona, RegionId } from '../../game/types'
@@ -27,6 +28,11 @@ export function Artist() {
   const lastShift = a.lastShiftWeek ?? 0
   const cooldownLeft = lastShift > 0 ? Math.max(0, lastShift + IMAGE_SHIFT_COOLDOWN - game.week) : 0
   const canShift = cooldownLeft === 0 && game.cash >= IMAGE_SHIFT_COST
+  const fans = game.fans ?? {}
+  const topFan = FAN_SEGMENTS.reduce(
+    (best, id) => ((fans[id] ?? 0) > (fans[best] ?? 0) ? id : best),
+    FAN_SEGMENTS[0],
+  )
 
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(a.name)
@@ -198,6 +204,27 @@ export function Artist() {
               </button>
               <div className="bar">
                 <i style={{ width: `${persona[axis]}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="card fans-card">
+        <div className="row between wrap">
+          <h3>{t('fans.title')}</h3>
+          <span className="muted tiny">{t('fans.top', { segment: t(`fans.${topFan}.name`) })}</span>
+        </div>
+        <p className="muted tiny">{t('fans.hint')}</p>
+        <div className="stack">
+          {FAN_SEGMENTS.map((id) => (
+            <div className="stat slim" key={id}>
+              <span>
+                {t(`fans.${id}.name`)} <small className="muted tiny">{t(`fans.${id}.hint`)}</small>
+              </span>
+              <b>{Math.round(fans[id] ?? 0)}</b>
+              <div className="bar">
+                <i style={{ width: `${fans[id] ?? 0}%` }} />
               </div>
             </div>
           ))}

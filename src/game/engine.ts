@@ -26,6 +26,7 @@ import {
   WEEKLY_SALARY,
 } from './data'
 import { eraForYear, formatAvailable, type Era } from './eras'
+import { fanMultiplier, fanTick, initialFans } from './fans'
 import {
   challengeComplete,
   challengeById,
@@ -306,6 +307,7 @@ export function createInitialState(
     player,
     challenge: challengeDef ? { id: challengeDef.id, won: false, failed: false } : null,
     calendar: emptyCalendar(),
+    fans: initialFans(artist.persona),
     cash: challengeDef?.startCash ?? diff.startCash,
     artist,
     project: null,
@@ -350,6 +352,7 @@ export function createInitialState(
 export function normalizeState(state: GameState): GameState {
   if (!state.player) state.player = defaultProfile(state.artist)
   if (!state.artist.persona) state.artist.persona = { ...NEUTRAL_PERSONA }
+  if (!state.fans) state.fans = initialFans(state.artist.persona)
   if (typeof state.artist.lastShiftWeek !== 'number') state.artist.lastShiftWeek = 0
   if (state.challenge === undefined) state.challenge = null
   if (!state.calendar || typeof state.calendar !== 'object') {
@@ -603,6 +606,7 @@ export function marketWeek(state: GameState): GameState {
   let bestChart = 999
   const commerce = next.artist.persona?.commerce ?? 50
   const commerceMult = 0.9 + Math.min(100, Math.max(0, commerce)) / 500
+  const fanMult = fanMultiplier(next.fans ?? initialFans(next.artist.persona))
 
   for (const rel of next.releases) {
     rel.weeksOnMarket += 1
@@ -637,6 +641,7 @@ export function marketWeek(state: GameState): GameState {
         rivalDrag *
         demandMult *
         commerceMult *
+        fanMult *
         noise
       rel.unitsByRegion[region.id] += Math.round(units)
       weekUnits += units
@@ -1186,12 +1191,19 @@ function culturalScore(state: GameState, def: CulturalEventDef): number {
   const skill = (state.artist.stats.charisma + state.artist.stats.uniqueSound) / 2
   const promo = hasStaff(state, 'promo') ? 5 : 0
   const persona = state.artist.persona ?? NEUTRAL_PERSONA
+  const fans = state.fans ?? initialFans(persona)
   const personaBonus =
     def.kind === 'awards'
       ? persona.artistry * 0.15 + persona.loyalty * 0.05
       : def.kind === 'gala'
         ? persona.commerce * 0.1 + persona.scandal * 0.1
         : persona.commerce * 0.1 + persona.loyalty * 0.05
+  const fanBonus =
+    def.kind === 'awards'
+      ? fans.critics * 0.15
+      : def.kind === 'gala'
+        ? ((fans.teens + fans.casual) / 2) * 0.1
+        : fans.underground * 0.15 + fans.adults * 0.05
   const [noise, rng] = randInt(state.rngState, 0, 12)
   state.rngState = rng
   return Math.round(
@@ -1200,7 +1212,8 @@ function culturalScore(state: GameState, def: CulturalEventDef): number {
       skill * 0.4 +
       promo +
       noise +
-      personaBonus,
+      personaBonus +
+      fanBonus,
   )
 }
 
@@ -1247,6 +1260,7 @@ export function resolveCulturalEvents(state: GameState): GameState {
 
 function endWeek(state: GameState): GameState {
   let next = marketWeek(state)
+  next.fans = fanTick(next)
   next = artistWeek(next)
   next = rivalWeek(next)
   next = maybeTriggerEvent(next)

@@ -71,6 +71,8 @@ async function main() {
     await page.waitForTimeout(150)
     const personaRows = await page.locator('.persona-row').count()
     if (personaRows !== 4) failures.push(`${name}: persona rows: ${personaRows}`)
+    const fanRows = await page.locator('.fans-card .stat').count()
+    if (fanRows !== 5) failures.push(`${name}: fan rows: ${fanRows}`)
     const commerceBefore = Number(await page.locator('.persona-val').nth(2).innerText())
     await page.locator('.persona-shift').nth(2).click()
     await page.waitForTimeout(200)
