@@ -68,6 +68,11 @@ export type ArtistEventId =
   | 'playlist'
   | 'radio_hit'
   | 'viral_clip'
+  | 'producer_session'
+  | 'manager_ultimatum'
+  | 'journalist_profile'
+  | 'fan_delegation'
+  | 'rival_truce'
 
 export interface PendingEvent {
   id: ArtistEventId

@@ -26,7 +26,7 @@ import {
   WEEKLY_SALARY,
 } from './data'
 import { eraForYear, formatAvailable, type Era } from './eras'
-import { fanMultiplier, fanTick, initialFans } from './fans'
+import { fanMultiplier, fanTick, initialFans, FAN_SEGMENTS } from './fans'
 import {
   initialRelationships,
   NPC_COOLDOWN,
@@ -875,6 +875,12 @@ export function eventCandidates(state: GameState): ArtistEventId[] {
   if (persona.artistry > 60) candidates.push('critic', 'muse')
   if (persona.commerce > 60) candidates.push('playlist', 'tv_show')
   if (persona.loyalty > 60) candidates.push('fan_letter', 'charity')
+  const rel = state.relationships
+  if ((rel?.producer ?? 0) >= 15) candidates.push('producer_session')
+  if ((rel?.manager ?? 0) >= 15) candidates.push('manager_ultimatum')
+  if ((rel?.journalist ?? 0) >= 15) candidates.push('journalist_profile')
+  if ((rel?.fanRep ?? 0) >= 15) candidates.push('fan_delegation')
+  if ((rel?.rival ?? 0) >= 15) candidates.push('rival_truce')
 
   const unique = Array.from(new Set(candidates))
   const allowed = unique.filter((id) => {
@@ -1185,6 +1191,100 @@ export function resolveEvent(state: GameState, optionIndex: number): GameState {
         }
         pushLog(next, 'log.viralPassive', undefined, 'event')
       }
+      break
+    }
+    case 'producer_session': {
+      if (optionIndex === 0) {
+        next.cash -= 3000
+        next.lastCosts += 3000
+        next.relationships.producer = Math.min(100, next.relationships.producer + 8)
+        next.artist.stats.songwriting = Math.min(100, next.artist.stats.songwriting + 1)
+        next.artist.stats.energy = Math.max(0, next.artist.stats.energy - 10)
+      } else if (optionIndex === 1) {
+        next.relationships.producer = Math.max(-100, next.relationships.producer - 6)
+        next.artist.stats.energy = Math.min(100, next.artist.stats.energy + 5)
+      } else {
+        next.artist.stats.energy = Math.max(0, next.artist.stats.energy - 20)
+        next.artist.stats.stress = Math.min(100, next.artist.stats.stress + 10)
+        next.artist.stats.songwriting = Math.min(100, next.artist.stats.songwriting + 1)
+      }
+      pushLog(next, 'log.npcScene', { name: '@npc.producer' }, 'event')
+      break
+    }
+    case 'manager_ultimatum': {
+      if (optionIndex === 0) {
+        next.cash -= 8000
+        next.lastCosts += 8000
+        next.relationships.manager = Math.min(100, next.relationships.manager + 8)
+        for (const r of REGIONS) {
+          next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 2)
+        }
+        next.artist.stats.stress = Math.min(100, next.artist.stats.stress + 10)
+      } else if (optionIndex === 1) {
+        next.relationships.manager = Math.max(-100, next.relationships.manager - 8)
+        next.artist.stats.stress = Math.max(0, next.artist.stats.stress - 5)
+      } else {
+        next.cash -= 3000
+        next.lastCosts += 3000
+        next.relationships.manager = Math.min(100, next.relationships.manager + 3)
+      }
+      pushLog(next, 'log.npcScene', { name: '@npc.manager' }, 'event')
+      break
+    }
+    case 'journalist_profile': {
+      if (optionIndex === 0) {
+        next.artist.fame = Math.min(100, next.artist.fame + 4)
+        next.relationships.journalist = Math.min(100, next.relationships.journalist + 8)
+        next.artist.stats.stress = Math.min(100, next.artist.stats.stress + 8)
+      } else if (optionIndex === 1) {
+        next.artist.persona.loyalty = Math.min(100, next.artist.persona.loyalty + 3)
+        next.artist.fame = Math.min(100, next.artist.fame + 2)
+        next.relationships.journalist = Math.min(100, next.relationships.journalist + 3)
+      } else {
+        next.relationships.journalist = Math.max(-100, next.relationships.journalist - 8)
+        next.artist.persona.scandal = Math.min(100, next.artist.persona.scandal + 3)
+        next.artist.fame = Math.min(100, next.artist.fame + 1)
+      }
+      pushLog(next, 'log.npcScene', { name: '@npc.journalist' }, 'event')
+      break
+    }
+    case 'fan_delegation': {
+      if (optionIndex === 0) {
+        next.cash -= 2000
+        next.lastCosts += 2000
+        for (const id of FAN_SEGMENTS) {
+          next.fans[id] = Math.min(100, next.fans[id] + 3)
+        }
+        next.relationships.fanRep = Math.min(100, next.relationships.fanRep + 8)
+      } else if (optionIndex === 1) {
+        next.cash += 5000
+        next.lastSales += 5000
+        next.relationships.fanRep = Math.max(-100, next.relationships.fanRep - 4)
+        next.fans.casual = Math.max(0, next.fans.casual - 2)
+      } else {
+        next.relationships.fanRep = Math.max(-100, next.relationships.fanRep - 8)
+        next.artist.persona.loyalty = Math.max(0, next.artist.persona.loyalty - 3)
+      }
+      pushLog(next, 'log.npcScene', { name: '@npc.fanRep' }, 'event')
+      break
+    }
+    case 'rival_truce': {
+      if (optionIndex === 0) {
+        next.relationships.rival = Math.min(100, next.relationships.rival + 8)
+        next.artist.fame = Math.min(100, next.artist.fame + 3)
+        for (const r of REGIONS) {
+          next.recognition[r.id] = Math.min(100, next.recognition[r.id] + 2)
+        }
+        next.artist.stats.stress = Math.min(100, next.artist.stats.stress + 5)
+      } else if (optionIndex === 1) {
+        next.relationships.rival = Math.max(-100, next.relationships.rival - 6)
+        next.artist.persona.scandal = Math.min(100, next.artist.persona.scandal + 2)
+      } else {
+        next.relationships.rival = Math.max(-100, next.relationships.rival - 10)
+        next.artist.fame = Math.min(100, next.artist.fame + 2)
+        next.artist.persona.scandal = Math.min(100, next.artist.persona.scandal + 2)
+      }
+      pushLog(next, 'log.npcScene', { name: '@npc.rival' }, 'event')
       break
     }
   }

@@ -78,4 +78,16 @@ for (const width of [390, 768]) {
   await audit('game', width)
 }
 
+await page.evaluate(() => {
+  const raw = localStorage.getItem('hitvale-save-v4')
+  if (!raw) return
+  const game = JSON.parse(raw)
+  game.relationships.producer = 20
+  game.pendingEvent = { id: 'producer_session', week: 1 }
+  localStorage.setItem('hitvale-save-v4', JSON.stringify(game))
+})
+await page.reload({ waitUntil: 'networkidle' })
+await page.waitForTimeout(400)
+await audit('event-scene', 390)
+
 await browser.close()

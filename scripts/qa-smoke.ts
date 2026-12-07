@@ -253,6 +253,40 @@ async function main() {
   await chPage.waitForTimeout(200)
   await chCtx.close()
 
+  const evCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' })
+  const evPage = await evCtx.newPage()
+  await evPage.addInitScript(() => localStorage.setItem('hitvale-onboarded', '1'))
+  await evPage.goto(URL)
+  await evPage.waitForTimeout(300)
+  await enterGame(evPage)
+  await evPage.waitForTimeout(300)
+  await evPage.evaluate(() => {
+    const raw = localStorage.getItem('hitvale-save-v4')
+    if (!raw) return
+    const game = JSON.parse(raw)
+    game.relationships.producer = 20
+    game.pendingEvent = { id: 'producer_session', week: 1 }
+    localStorage.setItem('hitvale-save-v4', JSON.stringify(game))
+  })
+  await evPage.reload()
+  await evPage.waitForTimeout(500)
+  if (!(await evPage.locator('.event-backdrop').count()))
+    failures.push('NPC scene modal did not open')
+  else {
+    const options = await evPage.locator('.event-option').count()
+    if (options !== 3) failures.push(`NPC scene options: ${options}`)
+    await evPage.locator('.event-option').nth(0).click()
+    await evPage.waitForTimeout(300)
+    if (await evPage.locator('.event-backdrop').count())
+      failures.push('NPC scene modal did not close')
+    const producer = await evPage.evaluate(() => {
+      const raw = localStorage.getItem('hitvale-save-v4')
+      return raw ? JSON.parse(raw).relationships?.producer : null
+    })
+    if (producer !== 28) failures.push(`NPC scene producer trust: ${producer}`)
+  }
+  await evCtx.close()
+
   await browser.close()
 
   for (const f of failures) console.log(`FAIL ${f}`)

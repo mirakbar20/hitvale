@@ -90,9 +90,9 @@ describe('difficulties', () => {
 })
 
 describe('event content', () => {
-  it('has 17 choice events and 60+ flavor events', () => {
+  it('has 22 choice events and 60+ flavor events', () => {
     const defs = Object.values(ARTIST_EVENTS)
-    expect(defs.length).toBe(17)
+    expect(defs.length).toBe(22)
     for (const def of defs) {
       expect(def.options.length).toBeGreaterThanOrEqual(2)
       expect(def.title.length).toBeGreaterThan(0)
@@ -113,6 +113,11 @@ describe('event content', () => {
       'playlist',
       'radio_hit',
       'viral_clip',
+      'producer_session',
+      'manager_ultimatum',
+      'journalist_profile',
+      'fan_delegation',
+      'rival_truce',
     ]
     for (const id of ids) {
       for (let i = 0; i < ARTIST_EVENTS[id].options.length; i += 1) {
