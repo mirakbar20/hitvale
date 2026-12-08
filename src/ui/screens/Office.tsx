@@ -55,6 +55,28 @@ export function Office() {
 
       <ChallengeBanner state={game} />
 
+      <section className="card feed-card">
+        <div className="row between wrap">
+          <h3>{t('feed.title')}</h3>
+          <span className="muted tiny">{t('feed.live')}</span>
+        </div>
+        {game.feed?.length ? (
+          <ul className="feed-list">
+            {game.feed.slice(0, 5).map((entry) => (
+              <li key={entry.id} className={`feed-item ${entry.tone}`}>
+                <span className="feed-dot" aria-hidden="true" />
+                <div>
+                  <p>{t(entry.key, entry.params)}</p>
+                  <small className="muted tiny">{t('feed.week', { week: entry.week })}</small>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">{t('feed.empty')}</p>
+        )}
+      </section>
+
       <div className="grid-cards">
         <div className="kpi card">
           <small>{t('office.cash')}</small>

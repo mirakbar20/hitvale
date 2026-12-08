@@ -266,6 +266,15 @@ async function main() {
     const game = JSON.parse(raw)
     game.relationships.producer = 20
     game.pendingEvent = { id: 'producer_session', week: 1 }
+    game.feed = [
+      {
+        id: 'qa_feed_1',
+        week: 1,
+        key: 'feed.chartHit',
+        params: { title: 'QA Track', peak: 3 },
+        tone: 'fan',
+      },
+    ]
     localStorage.setItem('hitvale-save-v4', JSON.stringify(game))
   })
   await evPage.reload()
@@ -284,6 +293,12 @@ async function main() {
       return raw ? JSON.parse(raw).relationships?.producer : null
     })
     if (producer !== 28) failures.push(`NPC scene producer trust: ${producer}`)
+    const feedItems = await evPage.locator('.feed-item').count()
+    if (feedItems < 1) failures.push('scene feed did not render')
+    else {
+      const feedText = await evPage.locator('.feed-card').innerText()
+      if (!feedText.includes('QA Track')) failures.push('scene feed text missing')
+    }
   }
   await evCtx.close()
 

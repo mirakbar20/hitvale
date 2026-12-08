@@ -50,6 +50,16 @@ export interface CalendarState {
   trophies: string[]
 }
 
+export type FeedTone = 'fan' | 'press' | 'rival' | 'industry'
+
+export interface FeedEntry {
+  id: string
+  week: number
+  key: string
+  params?: Record<string, string | number>
+  tone: FeedTone
+}
+
 export type ArtistEventId =
   | 'interview'
   | 'exhaustion'
@@ -215,6 +225,7 @@ export interface GameState {
   fans: Record<FanSegmentId, number>
   relationships: Record<NpcId, number>
   lastSocialWeek: number
+  feed: FeedEntry[]
   cash: number
   artist: Artist
   project: Project | null

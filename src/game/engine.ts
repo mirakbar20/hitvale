@@ -75,6 +75,7 @@ import type {
   MerchLine,
   NpcId,
   Persona,
+  FeedEntry,
   Policies,
   PlayerProfile,
   Project,
@@ -319,6 +320,7 @@ export function createInitialState(
     fans: initialFans(artist.persona),
     relationships: initialRelationships(player.backgroundId),
     lastSocialWeek: 0,
+    feed: [],
     cash: challengeDef?.startCash ?? diff.startCash,
     artist,
     project: null,
@@ -368,6 +370,7 @@ export function normalizeState(state: GameState): GameState {
     state.relationships = initialRelationships(state.player.backgroundId)
   }
   if (typeof state.lastSocialWeek !== 'number') state.lastSocialWeek = 0
+  if (!Array.isArray(state.feed)) state.feed = []
   if (typeof state.artist.lastShiftWeek !== 'number') state.artist.lastShiftWeek = 0
   if (state.challenge === undefined) state.challenge = null
   if (!state.calendar || typeof state.calendar !== 'object') {
@@ -424,6 +427,23 @@ function pushLog(
 ): void {
   state.log.unshift({ week: state.week, key, params, kind })
   if (state.log.length > 60) state.log.pop()
+}
+
+function pushFeed(
+  state: GameState,
+  key: string,
+  params: Record<string, string | number> | undefined,
+  tone: FeedEntry['tone'],
+): void {
+  if (!Array.isArray(state.feed)) state.feed = []
+  state.feed.unshift({
+    id: `feed_${state.week}_${state.feed.length}_${key}`,
+    week: state.week,
+    key,
+    params,
+    tone,
+  })
+  if (state.feed.length > 30) state.feed.length = 30
 }
 
 function pushFlavor(state: GameState, index: number): void {
@@ -679,11 +699,15 @@ export function marketWeek(state: GameState): GameState {
     rel.lastWeekSold = Math.round(weekUnits)
     rel.totalSold += rel.lastWeekSold
     rel.hype = Math.max(0, rel.hype - 4)
+    const prevPeak = rel.chartPeak
     rel.lastChart =
       rel.lastWeekSold > 0
         ? Math.max(1, Math.min(CHART_SIZE, Math.round(CHART_SIZE - rel.lastWeekSold / 60)))
         : 999
     if (rel.lastChart < rel.chartPeak) rel.chartPeak = rel.lastChart
+    if (rel.chartPeak < prevPeak && rel.chartPeak <= 10) {
+      pushFeed(next, 'feed.chartHit', { title: rel.title, peak: rel.chartPeak }, 'fan')
+    }
     if (rel.lastChart < bestChart) bestChart = rel.lastChart
     const grossSales = weekUnits * rel.price * (1 - era.piracy)
     sales += rel.distribution === 'publisher' ? grossSales * (1 - PUBLISHER_CUT) : grossSales
@@ -693,6 +717,12 @@ export function marketWeek(state: GameState): GameState {
     if (newCert && newCert !== rel.certification) {
       rel.certification = newCert
       pushLog(next, 'log.certified', { title: rel.title, cert: `@cert.${newCert}` }, 'event')
+      pushFeed(
+        next,
+        'feed.certified',
+        { title: rel.title, cert: `@cert.${newCert}` },
+        'industry',
+      )
     }
 
     const priorReleases = next.releases.filter((r) => r.weeksOnMarket > 1).length
@@ -829,6 +859,7 @@ function rivalWeek(state: GameState): GameState {
     rng = r2
     label.lastHit = Math.round(gain)
     label.power = Math.min(100, label.power + gain)
+    pushFeed(state, 'feed.rivalHit', { name: label.name }, 'rival')
     state.rngState = rng
     return state
   }
@@ -1377,6 +1408,12 @@ export function resolveCulturalEvents(state: GameState): GameState {
         { name: `@calendar.${def.id}.name`, score },
         'event',
       )
+      pushFeed(
+        next,
+        'feed.calendarWin',
+        { name: `@calendar.${def.id}.name` },
+        'press',
+      )
     } else {
       pushLog(
         next,
@@ -1401,6 +1438,13 @@ function endWeek(state: GameState): GameState {
   next.week += 1
   next = resolveCulturalEvents(next)
   next = evaluateChallenge(next)
+  const topFeed = next.feed?.[0]
+  const fresh = topFeed && (topFeed.week === next.week || topFeed.week === next.week - 1)
+  if (!fresh && next.week % 2 === 0) {
+    const keys = ['feed.fanPost', 'feed.pressPost', 'feed.studioPost', 'feed.tourPost']
+    const key = keys[Math.abs(next.rngState) % keys.length]
+    pushFeed(next, key, { artist: next.artist.name }, 'fan')
+  }
   return next
 }
 

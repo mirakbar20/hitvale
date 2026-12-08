@@ -1924,3 +1924,60 @@ tr:last-child td {
 .relation-bar.neg i {
   background: var(--danger);
 }
+
+/* ---------- scene feed ---------- */
+
+.feed-card h3 {
+  margin: 0;
+}
+
+.feed-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.feed-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  align-items: start;
+}
+
+.feed-item:first-child {
+  border-top: 0;
+}
+
+.feed-item p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.feed-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.feed-item.fan .feed-dot {
+  background: var(--accent);
+}
+
+.feed-item.press .feed-dot {
+  background: var(--accent-2);
+}
+
+.feed-item.rival .feed-dot {
+  background: var(--danger);
+}
+
+.feed-item.industry .feed-dot {
+  background: var(--accent-strong);
+}
